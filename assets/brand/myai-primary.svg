@@ -1,0 +1,33 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF8F0"/>
+      <stop offset="100%" stop-color="#D4ECDC"/>
+    </linearGradient>
+    <linearGradient id="wingLeft" x1="120" y1="140" x2="256" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5DB382"/>
+      <stop offset="100%" stop-color="#367C56"/>
+    </linearGradient>
+    <linearGradient id="wingRight" x1="392" y1="140" x2="256" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7AD0A1"/>
+      <stop offset="100%" stop-color="#459369"/>
+    </linearGradient>
+    <linearGradient id="sparkle" x1="236" y1="130" x2="276" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7DA84"/>
+      <stop offset="100%" stop-color="#D7A74A"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)"/>
+  <!-- Upper Wings -->
+  <path d="M254 252C210 155 112 118 98 176C86 226 144 268 236 266C200 284 148 310 158 354C168 394 226 368 254 294Z" fill="url(#wingLeft)"/>
+  <path d="M258 252C302 155 400 118 414 176C426 226 368 268 276 266C312 284 364 310 354 354C344 394 286 368 258 294Z" fill="url(#wingRight)"/>
+  <!-- Infinity Ribbon Accent -->
+  <path d="M180 256C180 228 220 228 256 256C292 284 332 284 332 256C332 228 292 228 256 256C220 284 180 284 180 256Z" stroke="#FFFDF8" stroke-width="10" stroke-linecap="round" stroke-opacity="0.88"/>
+  <!-- Butterfly Body -->
+  <rect x="249" y="198" width="14" height="120" rx="7" fill="#234F37"/>
+  <path d="M251 200C240 176 226 168 216 168" stroke="#234F37" stroke-width="5" stroke-linecap="round"/>
+  <path d="M261 200C272 176 286 168 296 168" stroke="#234F37" stroke-width="5" stroke-linecap="round"/>
+  <!-- Central AI Sparkle -->
+  <path d="M256 122L263 146L287 153L263 160L256 184L249 160L225 153L249 146L256 122Z" fill="url(#sparkle)"/>
+  <circle cx="256" cy="256" r="10" fill="#FFFDF8"/>
+</svg>

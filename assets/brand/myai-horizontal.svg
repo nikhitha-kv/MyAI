@@ -1,0 +1,11 @@
+<svg width="720" height="200" viewBox="0 0 720 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g transform="translate(16, 16) scale(0.328)">
+    <path d="M254 252C210 155 112 118 98 176C86 226 144 268 236 266C200 284 148 310 158 354C168 394 226 368 254 294Z" fill="#4E9A6E"/>
+    <path d="M258 252C302 155 400 118 414 176C426 226 368 268 276 266C312 284 364 310 354 354C344 394 286 368 258 294Z" fill="#7BB892"/>
+    <path d="M180 256C180 228 220 228 256 256C292 284 332 284 332 256C332 228 292 228 256 256C220 284 180 284 180 256Z" stroke="#FFFDF8" stroke-width="10" stroke-linecap="round"/>
+    <rect x="249" y="198" width="14" height="120" rx="7" fill="#234F37"/>
+    <path d="M256 122L263 146L287 153L263 160L256 184L249 160L225 153L249 146L256 122Z" fill="#E4B55B"/>
+  </g>
+  <text x="208" y="102" fill="#1E2D24" font-family="sans-serif" font-size="60" font-weight="700">MyAI</text>
+  <text x="210" y="140" fill="#4E6355" font-family="sans-serif" font-size="22" font-weight="500">Your Life. Your Rhythm. Your Growth.</text>
+</svg>
