@@ -3,15 +3,15 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { getAllHabits } from '@/database/repositories/habitRepository';
+import { getHydrationTotalForDate } from '@/database/repositories/hydrationRepository';
 import { getMedicinesWithStatusForDate } from '@/database/repositories/medicineRepository';
 import {
   getAllNotificationPreferences,
   logNotificationEvent,
 } from '@/database/repositories/notificationRepository';
+import { getUserProfile } from '@/database/repositories/profileRepository';
 import { getWakeCheckinConfig } from '@/database/repositories/sleepRepository';
 import { getAllTasks } from '@/database/repositories/taskRepository';
-import { getUserProfile } from '@/database/repositories/profileRepository';
-import { getHydrationTotalForDate } from '@/database/repositories/hydrationRepository';
 import { getTranslations } from '@/localization/translations';
 import {
   LanguageCode,
@@ -37,12 +37,12 @@ export const NOTIFICATION_CHANNELS: Record<
   hydration: {
     id: 'myai-hydration',
     name: 'Hydration Reminders',
-    description: 'Gentle reminders to sip water during your active hours',
+    description: 'Gentle, low-frequency reminders to sip water during active hours',
   },
   wakeup: {
     id: 'myai-wakeup',
     name: 'Wake-up Check-ins',
-    description: 'Morning check-in after your phone alarm time',
+    description: 'Warm morning check-in after your phone alarm time',
   },
   movement: {
     id: 'myai-movement',
@@ -84,14 +84,19 @@ export function registerForegroundNotificationHandler(): void {
   });
 }
 
+/**
+ * Computes notification slots inside active hours while excluding quiet hours.
+ * Optional maxSlots caps daily notifications and spreads them evenly so the user is never spammed.
+ */
 export function computeIntervalSlotsForDay(params: {
   startTime: string;
   endTime: string;
   intervalMinutes: number;
   quietStart: string;
   quietEnd: string;
+  maxSlots?: number;
 }): { hour: number; minute: number }[] {
-  const { startTime, endTime, intervalMinutes, quietStart, quietEnd } = params;
+  const { startTime, endTime, intervalMinutes, quietStart, quietEnd, maxSlots } = params;
   if (intervalMinutes < 15) return [];
 
   const s = parseTimeHHmm(startTime);
@@ -100,13 +105,118 @@ export function computeIntervalSlotsForDay(params: {
   const endMin = e.hour * 60 + e.minute;
   if (endMin <= startMin) return [];
 
-  const slots: { hour: number; minute: number }[] = [];
-  for (let m = startMin; m <= endMin && slots.length < 16; m += intervalMinutes) {
+  const rawSlots: { hour: number; minute: number }[] = [];
+  for (let m = startMin; m <= endMin && rawSlots.length < 16; m += intervalMinutes) {
     if (!isTimeInRange(m, quietStart, quietEnd)) {
-      slots.push({ hour: Math.floor(m / 60), minute: m % 60 });
+      rawSlots.push({ hour: Math.floor(m / 60), minute: m % 60 });
     }
   }
-  return slots;
+
+  if (!maxSlots || rawSlots.length <= maxSlots) {
+    return rawSlots;
+  }
+
+  // Spread evenly across the day instead of clustering or nagging every hour
+  const picked: { hour: number; minute: number }[] = [];
+  const step = (rawSlots.length - 1) / Math.max(1, maxSlots - 1);
+  for (let i = 0; i < maxSlots; i++) {
+    picked.push(rawSlots[Math.round(i * step)]);
+  }
+  return picked;
+}
+
+function buildWarmHydrationMessage(
+  index: number,
+  name: string,
+  lang: LanguageCode,
+  customMessage: string | null
+): { title: string; body: string } {
+  if (customMessage && customMessage !== 'Konjam water kudichacha?' && index === 0) {
+    return { title: `💧 Sip Break for ${name}`, body: customMessage };
+  }
+  const tanglishPool = [
+    {
+      title: `💧 Morning Hydration, ${name}`,
+      body: 'Konjam water kudichacha? Even 150 ml starts your rhythm softly.',
+    },
+    {
+      title: '🌿 Midday Fresh Reset',
+      body: 'Oru chinna water break edukkalam — your butterfly companion is cheering for you!',
+    },
+    {
+      title: '✨ Gentle Afternoon Sip',
+      body: 'Konjam thanni kudichiko — steady sips keep afternoon tiredness away.',
+    },
+    {
+      title: '🌸 Calm Evening Top-up',
+      body: `Almost done for today, ${name}! One relaxing sip before evening winds down.`,
+    },
+  ];
+  const enPool = [
+    {
+      title: `💧 Morning Hydration, ${name}`,
+      body: 'Had a sip of water yet? Even 150 ml sets a gentle pace for your day.',
+    },
+    {
+      title: '🌿 Midday Fresh Reset',
+      body: 'Time for a refreshing sip — your butterfly companion is growing with you!',
+    },
+    {
+      title: '✨ Gentle Afternoon Sip',
+      body: 'A quick drink of water helps keep energy calm and steady.',
+    },
+    {
+      title: '🌸 Evening Top-up',
+      body: `Winding down soon, ${name} — enjoy one more easy sip whenever ready.`,
+    },
+  ];
+  const pool = lang === 'tanglish' ? tanglishPool : enPool;
+  return pool[index % pool.length];
+}
+
+function buildWarmMovementMessage(
+  index: number,
+  name: string,
+  lang: LanguageCode
+): { title: string; body: string } {
+  const tanglishPool = [
+    {
+      title: '🦋 Stretch & Breathe',
+      body: `Konjam nadandhutu varalama, ${name}? Just 2 minutes resets your shoulders.`,
+    },
+    {
+      title: '🌿 Desk Pause',
+      body: 'Time for a small break! Stand up, relax your eyes, and take a slow breath.',
+    },
+    {
+      title: '✨ Gentle Walk Moment',
+      body: 'Oru chinna walk poitu varalama? Zero pressure — move at your own pace.',
+    },
+    {
+      title: '🌸 Unwind Your Posture',
+      body: 'Long sitting session? Roll your shoulders gently and sip some water.',
+    },
+  ];
+  const enPool = [
+    {
+      title: '🦋 Stretch & Breathe',
+      body: `Care for a 2-minute stretch break, ${name}? Your shoulders will thank you.`,
+    },
+    {
+      title: '🌿 Desk Pause',
+      body: 'Time for a small break! Rest your eyes and take a calm walk around.',
+    },
+    {
+      title: '✨ Gentle Walk Moment',
+      body: 'A short stroll helps reset focus — no rush, just gentle movement.',
+    },
+    {
+      title: '🌸 Unwind Your Posture',
+      body: 'Pause for a moment, roll your shoulders, and breathe easy.',
+    },
+  ];
+  const pool = lang === 'tanglish' ? tanglishPool : enPool;
+  return pool[index % pool.length];
 }
 
 export async function setupAndroidNotificationChannelsAndCategories(): Promise<void> {
@@ -120,8 +230,9 @@ export async function setupAndroidNotificationChannelsAndCategories(): Promise<v
           ch.id === NOTIFICATION_CHANNELS.wakeup.id
             ? AndroidImportance.HIGH
             : AndroidImportance.DEFAULT,
-        vibrationPattern: [0, 220, 120, 220],
+        vibrationPattern: [0, 120, 80, 120],
         enableVibrate: true,
+        lightColor: '#4E9A6E',
       });
     }
   }
@@ -139,14 +250,14 @@ export async function setupAndroidNotificationChannelsAndCategories(): Promise<v
   ]);
 
   await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORIES.MOVEMENT, [
-    { identifier: 'MOVE_DONE', buttonTitle: 'Done', options: { opensAppToForeground: false } },
-    { identifier: 'MOVE_SNOOZE', buttonTitle: 'Snooze 15m', options: { opensAppToForeground: false } },
-    { identifier: 'MOVE_SKIP', buttonTitle: 'Skip today', options: { opensAppToForeground: false } },
+    { identifier: 'MOVE_DONE', buttonTitle: 'Done ✓', options: { opensAppToForeground: false } },
+    { identifier: 'MOVE_SNOOZE', buttonTitle: 'Later', options: { opensAppToForeground: false } },
+    { identifier: 'MOVE_SKIP', buttonTitle: 'Quiet today', options: { opensAppToForeground: false } },
   ]);
 
   await Notifications.setNotificationCategoryAsync(NOTIFICATION_CATEGORIES.HYDRATION, [
-    { identifier: 'WATER_250', buttonTitle: '+250 ml', options: { opensAppToForeground: false } },
-    { identifier: 'WATER_SNOOZE', buttonTitle: 'Later', options: { opensAppToForeground: false } },
+    { identifier: 'WATER_250', buttonTitle: '+250 ml 💧', options: { opensAppToForeground: false } },
+    { identifier: 'WATER_QUIET_TODAY', buttonTitle: 'Quiet today', options: { opensAppToForeground: false } },
   ]);
 }
 
@@ -177,7 +288,6 @@ function isChannelPaused(pref: NotificationPreference): boolean {
 }
 
 function toExpoWeekday(jsDay0to6: number): number {
-  // Expo WeeklyTriggerInput expects 1 = Sunday ... 7 = Saturday
   return (jsDay0to6 % 7) + 1;
 }
 
@@ -185,6 +295,7 @@ async function scheduleManagedNotification(params: {
   identifier: string;
   channelKey: NotificationChannelKey;
   title: string;
+  subtitle?: string;
   body: string;
   categoryIdentifier?: string;
   data?: Record<string, unknown>;
@@ -194,8 +305,10 @@ async function scheduleManagedNotification(params: {
     identifier: params.identifier,
     content: {
       title: params.title,
+      subtitle: params.subtitle ?? 'MyAI Companion',
       body: params.body,
       categoryIdentifier: params.categoryIdentifier,
+      color: '#4E9A6E',
       data: {
         channelKey: params.channelKey,
         ...(params.data ?? {}),
@@ -229,8 +342,6 @@ export async function rescheduleAllNotifications(): Promise<{
   }
 
   await setupAndroidNotificationChannelsAndCategories();
-
-  // Cancel existing managed notifications before rescheduling cleanly to avoid duplicates
   await Notifications.cancelAllScheduledNotificationsAsync();
 
   const [profile, prefs, wakeConfig, todayMeds, habits, tasks, todayWaterMl] =
@@ -246,25 +357,26 @@ export async function rescheduleAllNotifications(): Promise<{
 
   const lang: LanguageCode = profile.language;
   const t = getTranslations(lang);
+  const name = profile.displayName || 'Friend';
   const prefMap = new Map<NotificationChannelKey, NotificationPreference>(
     prefs.map((p) => [p.channelKey, p])
   );
 
   let scheduledCount = 0;
 
-  // 1. Medicine reminders (privacy-aware on lockscreen)
+  // 1. Medicine reminders (only schedule pending/snoozed medicines, privacy-aware)
   const medPref = prefMap.get('medicine');
   if (medPref && !isChannelPaused(medPref)) {
     for (const med of todayMeds) {
       const { hour, minute } = parseTimeHHmm(med.scheduleTime);
       const body = profile.lockScreenPrivacy
-        ? t.prompts.medicineCheck
+        ? `${t.prompts.medicineCheck} Tap Taken, Snooze, or Skip when ready.`
         : `${t.prompts.medicineCheck} (${med.name}${med.dosageLabel ? ` • ${med.dosageLabel}` : ''})`;
 
       await scheduleManagedNotification({
         identifier: `myai-med-${med.id}`,
         channelKey: 'medicine',
-        title: 'MyAI • Medicine Check-in',
+        title: '💊 Gentle Medicine Check-in',
         body,
         categoryIdentifier: NOTIFICATION_CATEGORIES.MEDICINE,
         data: { medicineId: med.id },
@@ -280,7 +392,7 @@ export async function rescheduleAllNotifications(): Promise<{
     }
   }
 
-  // 2. Wake-up check-ins (strictly after user's manually configured reference alarm)
+  // 2. Wake-up check-ins (warm morning greeting after user's manually configured reference alarm)
   const wakePref = prefMap.get('wakeup');
   if (wakeConfig.enabled && wakePref && !isChannelPaused(wakePref)) {
     const checkinTime = addMinutesToHHmm(wakeConfig.alarmTime, wakeConfig.checkinDelayMin);
@@ -289,8 +401,11 @@ export async function rescheduleAllNotifications(): Promise<{
       await scheduleManagedNotification({
         identifier: `myai-wake-${jsDay}`,
         channelKey: 'wakeup',
-        title: 'MyAI • Morning Rhythm',
-        body: t.prompts.morningWake,
+        title: `🌅 Good morning, ${name}!`,
+        body:
+          lang === 'tanglish'
+            ? 'Ezhundhutiya? Tap when you are up — take your morning calmly.'
+            : 'Are you awake? Tap when ready — start your morning gently.',
         categoryIdentifier: NOTIFICATION_CATEGORIES.WAKEUP,
         data: { alarmTime: wakeConfig.alarmTime },
         trigger: {
@@ -306,7 +421,7 @@ export async function rescheduleAllNotifications(): Promise<{
     }
   }
 
-  // 3. Hydration reminders (stop once daily target reached)
+  // 3. Hydration reminders (anti-nag: max 4 evenly spaced slots/day, stops once daily goal reached)
   const waterPref = prefMap.get('hydration');
   if (
     waterPref &&
@@ -316,17 +431,19 @@ export async function rescheduleAllNotifications(): Promise<{
     const slots = computeIntervalSlotsForDay({
       startTime: waterPref.startTime,
       endTime: waterPref.endTime,
-      intervalMinutes: waterPref.intervalMinutes ?? 90,
+      intervalMinutes: Math.max(90, waterPref.intervalMinutes ?? 120),
       quietStart: waterPref.quietStart,
       quietEnd: waterPref.quietEnd,
+      maxSlots: 4,
     });
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i];
+      const msg = buildWarmHydrationMessage(i, name, lang, waterPref.customMessage);
       await scheduleManagedNotification({
         identifier: `myai-water-${i}`,
         channelKey: 'hydration',
-        title: 'MyAI • Hydration',
-        body: waterPref.customMessage || t.prompts.waterQuestion,
+        title: msg.title,
+        body: msg.body,
         categoryIdentifier: NOTIFICATION_CATEGORIES.HYDRATION,
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -340,32 +457,32 @@ export async function rescheduleAllNotifications(): Promise<{
     }
   }
 
-  // 4. Movement reminders (workdays + work hours)
+  // 4. Movement reminders (anti-nag: max 4 gentle pauses/day across active workdays)
   const movePref = prefMap.get('movement');
   if (movePref && !isChannelPaused(movePref)) {
     const slots = computeIntervalSlotsForDay({
       startTime: movePref.startTime,
       endTime: movePref.endTime,
-      intervalMinutes: movePref.intervalMinutes ?? 60,
+      intervalMinutes: Math.max(60, movePref.intervalMinutes ?? 90),
       quietStart: movePref.quietStart,
       quietEnd: movePref.quietEnd,
+      maxSlots: 4,
     });
-    // Schedule up to 8 daily slots filtered to active days
-    const limitedSlots = slots.slice(0, 8);
     for (const jsDay of movePref.activeDays) {
-      for (let i = 0; i < limitedSlots.length; i++) {
+      for (let i = 0; i < slots.length; i++) {
+        const msg = buildWarmMovementMessage(i, name, lang);
         await scheduleManagedNotification({
           identifier: `myai-move-${jsDay}-${i}`,
           channelKey: 'movement',
-          title: 'MyAI • Movement Break',
-          body: movePref.customMessage || t.prompts.movementBreak,
+          title: msg.title,
+          body: msg.body,
           categoryIdentifier: NOTIFICATION_CATEGORIES.MOVEMENT,
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
             channelId: NOTIFICATION_CHANNELS.movement.id,
             weekday: toExpoWeekday(jsDay),
-            hour: limitedSlots[i].hour,
-            minute: limitedSlots[i].minute,
+            hour: slots[i].hour,
+            minute: slots[i].minute,
             delivery: 'bestEffort',
           },
         });
@@ -374,7 +491,7 @@ export async function rescheduleAllNotifications(): Promise<{
     }
   }
 
-  // 5. Habit reminders (habits with explicit reminder times)
+  // 5. Habit reminders (only habits with explicit user reminder time)
   const habitPref = prefMap.get('habits');
   if (habitPref && !isChannelPaused(habitPref)) {
     for (const h of habits) {
@@ -383,8 +500,8 @@ export async function rescheduleAllNotifications(): Promise<{
       await scheduleManagedNotification({
         identifier: `myai-habit-${h.id}`,
         channelKey: 'habits',
-        title: 'MyAI • Gentle Habit',
-        body: lang === 'tanglish' && h.titleTanglish ? h.titleTanglish : h.title,
+        title: '✨ Gentle Habit Nudge',
+        body: `${lang === 'tanglish' && h.titleTanglish ? h.titleTanglish : h.title} — one small step at a time.`,
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,
           channelId: NOTIFICATION_CHANNELS.habits.id,
@@ -410,7 +527,7 @@ export async function rescheduleAllNotifications(): Promise<{
         await scheduleManagedNotification({
           identifier: `myai-task-${task.id}`,
           channelKey: 'tasks',
-          title: 'MyAI • Task Reminder',
+          title: '✅ Task Check-in',
           body: task.title,
           data: { taskId: task.id },
           trigger: {
@@ -424,14 +541,14 @@ export async function rescheduleAllNotifications(): Promise<{
     }
   }
 
-  // 7. Optional evening check-in
+  // 7. Optional evening reflection
   const eveningPref = prefMap.get('evening');
   if (eveningPref && !isChannelPaused(eveningPref)) {
     const { hour, minute } = parseTimeHHmm(eveningPref.startTime);
     await scheduleManagedNotification({
       identifier: 'myai-evening-checkin',
       channelKey: 'evening',
-      title: 'MyAI • Evening Reflection',
+      title: `🌙 Calm Evening Check-in, ${name}`,
       body: eveningPref.customMessage || t.prompts.goodProgress,
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -477,9 +594,11 @@ export async function sendTestNotification(): Promise<void> {
   await setupAndroidNotificationChannelsAndCategories();
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'MyAI • Hello!',
-      body: 'Konjam water kudichacha? Notifications are working smoothly.',
+      title: '🦋 MyAI • Gentle Check-in',
+      subtitle: 'Your Rhythm Companion',
+      body: 'Konjam water kudichacha? Tap +250 ml right here or "Quiet today" anytime.',
       categoryIdentifier: NOTIFICATION_CATEGORIES.HYDRATION,
+      color: '#4E9A6E',
       sound: true,
     },
     trigger: {

@@ -11,7 +11,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useMyAITheme } from '@/theme/ThemeProvider';
 import { Radii, Spacing } from '@/theme/tokens';
@@ -30,6 +30,19 @@ export function ScreenContainer({
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.background }]} edges={['top']}>
+      {/* Full-bleed subtle theme gradient across light and dark modes */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+          <Defs>
+            <LinearGradient id="screenBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0%" stopColor={theme.decorations.gradientTop} />
+              <Stop offset="100%" stopColor={theme.decorations.gradientBottom} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill="url(#screenBgGrad)" />
+        </Svg>
+      </View>
+
       {/* Subtle theme-specific ambient illustration */}
       {theme.decorations.showStars && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>

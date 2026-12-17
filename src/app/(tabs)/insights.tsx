@@ -3,6 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { ButterflyCompanion } from '@/components/brand/ButterflyCompanion';
 import {
+  AmbientFloatingOrbs,
+  AnimatedEntrance,
+  GradientSurface,
+} from '@/components/ui/AnimatedPrimitives';
+import {
   Card,
   Chip,
   PrimaryButton,
@@ -139,12 +144,20 @@ export default function InsightsScreen() {
       />
 
       {profile.gamificationEnabled && (
-        <View style={styles.companionWrap}>
-          <ButterflyCompanion stage={butterflyStage} size={86} />
-          <Text style={[styles.pointsCaption, { color: c.textSecondary }]}>
-            Growth Harmony Points: {butterflyPoints} (earned across water, meals, habits, movement & tasks)
-          </Text>
-        </View>
+        <AnimatedEntrance index={0}>
+          <GradientSurface
+            startColor={c.surfaceElevated}
+            endColor={c.primarySoft}
+            borderColor={c.border}
+          >
+            <AmbientFloatingOrbs />
+            <ButterflyCompanion
+              stage={butterflyStage}
+              points={butterflyPoints}
+              size={92}
+            />
+          </GradientSurface>
+        </AnimatedEntrance>
       )}
 
       <Card>

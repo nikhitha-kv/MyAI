@@ -16,129 +16,187 @@ function New-MyAIBitmap {
 
   if ($Mode -eq 'full' -or $Mode -eq 'background') {
     $rect = New-Object System.Drawing.Rectangle(0, 0, $Size, $Size)
-    $c1 = [System.Drawing.Color]::FromArgb(255, 238, 248, 240)
-    $c2 = [System.Drawing.Color]::FromArgb(255, 210, 236, 220)
-    $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $c1, $c2, 45.0)
+    $c1 = [System.Drawing.Color]::FromArgb(255, 244, 250, 243)
+    $c2 = [System.Drawing.Color]::FromArgb(255, 203, 234, 215)
+    $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect, $c1, $c2, 48.0)
     $g.FillRectangle($bgBrush, $rect)
     $bgBrush.Dispose()
 
-    # Soft subtle botanical glow circle
-    $glowBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(55, 255, 255, 255))
-    $glowSize = [float]($Size * 0.72)
-    $glowOffset = [float](($Size - $glowSize) / 2.0)
-    $g.FillEllipse($glowBrush, $glowOffset, $glowOffset, $glowSize, $glowSize)
-    $glowBrush.Dispose()
+    # Soft multi-ring luminous sanctuary aura
+    $auraOuter = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(65, 255, 255, 255))
+    $sOuter = [float]($Size * 0.78)
+    $oOuter = [float](($Size - $sOuter) / 2.0)
+    $g.FillEllipse($auraOuter, $oOuter, $oOuter, $sOuter, $sOuter)
+    $auraOuter.Dispose()
+
+    $auraInner = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(80, 224, 245, 231))
+    $sInner = [float]($Size * 0.56)
+    $oInner = [float](($Size - $sInner) / 2.0)
+    $g.FillEllipse($auraInner, $oInner, $oInner, $sInner, $sInner)
+    $auraInner.Dispose()
   } else {
     $g.Clear([System.Drawing.Color]::Transparent)
   }
 
   if ($Mode -ne 'background') {
-    # Scale from 512x512 virtual canvas; adaptive foreground uses ~66% safe zone
-    $scale = if ($Mode -eq 'foreground' -or $Mode -eq 'monochrome') { ($Size / 512.0) * 0.70 } else { ($Size / 512.0) * 0.88 }
+    $scale = if ($Mode -eq 'foreground' -or $Mode -eq 'monochrome') { ($Size / 512.0) * 0.68 } else { ($Size / 512.0) * 0.86 }
     $offset = ($Size - (512.0 * $scale)) / 2.0
     $g.TranslateTransform([float]$offset, [float]$offset)
     $g.ScaleTransform([float]$scale, [float]$scale)
 
-    $leftPath = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $leftPath.AddBezier(254, 252, 210, 155, 112, 118, 98, 176)
-    $leftPath.AddBezier(98, 176, 86, 226, 144, 268, 236, 266)
-    $leftPath.AddBezier(236, 266, 200, 284, 148, 310, 158, 354)
-    $leftPath.AddBezier(158, 354, 168, 394, 226, 368, 254, 294)
-    $leftPath.CloseFigure()
+    # Upper & Lower wings separated for realistic butterfly depth
+    $upperLeft = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $upperLeft.AddBezier(254, 248, 218, 152, 118, 108, 86, 166)
+    $upperLeft.AddBezier(86, 166, 66, 206, 118, 266, 242, 260)
+    $upperLeft.CloseFigure()
 
-    $rightPath = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $rightPath.AddBezier(258, 252, 302, 155, 400, 118, 414, 176)
-    $rightPath.AddBezier(414, 176, 426, 226, 368, 268, 276, 266)
-    $rightPath.AddBezier(276, 266, 312, 284, 364, 310, 354, 354)
-    $rightPath.AddBezier(354, 354, 344, 394, 286, 368, 258, 294)
-    $rightPath.CloseFigure()
+    $upperRight = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $upperRight.AddBezier(258, 248, 294, 152, 394, 108, 426, 166)
+    $upperRight.AddBezier(426, 166, 446, 206, 394, 266, 270, 260)
+    $upperRight.CloseFigure()
+
+    $lowerLeft = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $lowerLeft.AddBezier(246, 262, 178, 268, 134, 314, 154, 364)
+    $lowerLeft.AddBezier(154, 364, 172, 404, 234, 368, 252, 294)
+    $lowerLeft.CloseFigure()
+
+    $lowerRight = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $lowerRight.AddBezier(266, 262, 334, 268, 378, 314, 358, 364)
+    $lowerRight.AddBezier(358, 364, 340, 404, 278, 368, 260, 294)
+    $lowerRight.CloseFigure()
 
     if ($Mode -eq 'monochrome') {
       $monoBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
-      $g.FillPath($monoBrush, $leftPath)
-      $g.FillPath($monoBrush, $rightPath)
-
-      $bodyPath = New-Object System.Drawing.Drawing2D.GraphicsPath
-      $bodyPath.AddEllipse(248, 198, 16, 120)
-      $g.FillPath($monoBrush, $bodyPath)
-      $bodyPath.Dispose()
-
+      $g.FillPath($monoBrush, $upperLeft)
+      $g.FillPath($monoBrush, $upperRight)
+      $g.FillPath($monoBrush, $lowerLeft)
+      $g.FillPath($monoBrush, $lowerRight)
+      $g.FillEllipse($monoBrush, 248, 198, 16, 118)
       $sparkPts = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF(256, 116)),
-        (New-Object System.Drawing.PointF(264, 144)),
-        (New-Object System.Drawing.PointF(292, 152)),
-        (New-Object System.Drawing.PointF(264, 160)),
+        (New-Object System.Drawing.PointF(256, 112)),
+        (New-Object System.Drawing.PointF(264, 142)),
+        (New-Object System.Drawing.PointF(294, 150)),
+        (New-Object System.Drawing.PointF(264, 158)),
         (New-Object System.Drawing.PointF(256, 188)),
-        (New-Object System.Drawing.PointF(248, 160)),
-        (New-Object System.Drawing.PointF(220, 152)),
-        (New-Object System.Drawing.PointF(248, 144))
+        (New-Object System.Drawing.PointF(248, 158)),
+        (New-Object System.Drawing.PointF(218, 150)),
+        (New-Object System.Drawing.PointF(248, 142))
       )
       $g.FillPolygon($monoBrush, $sparkPts)
       $monoBrush.Dispose()
     } else {
-      $leftBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-        (New-Object System.Drawing.PointF(100, 140)),
-        (New-Object System.Drawing.PointF(256, 360)),
-        [System.Drawing.Color]::FromArgb(255, 93, 179, 130),
-        [System.Drawing.Color]::FromArgb(255, 54, 124, 86)
+      # Lower wings slightly deeper forest-emerald for depth
+      $lowLBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        (New-Object System.Drawing.PointF(140, 260)),
+        (New-Object System.Drawing.PointF(256, 390)),
+        [System.Drawing.Color]::FromArgb(255, 68, 153, 108),
+        [System.Drawing.Color]::FromArgb(255, 39, 102, 70)
       )
-      $rightBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
-        (New-Object System.Drawing.PointF(412, 140)),
-        (New-Object System.Drawing.PointF(256, 360)),
-        [System.Drawing.Color]::FromArgb(255, 122, 208, 161),
-        [System.Drawing.Color]::FromArgb(255, 69, 147, 105)
+      $lowRBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        (New-Object System.Drawing.PointF(372, 260)),
+        (New-Object System.Drawing.PointF(256, 390)),
+        [System.Drawing.Color]::FromArgb(255, 86, 174, 128),
+        [System.Drawing.Color]::FromArgb(255, 46, 116, 80)
       )
-      $g.FillPath($leftBrush, $leftPath)
-      $g.FillPath($rightBrush, $rightPath)
-      $leftBrush.Dispose()
-      $rightBrush.Dispose()
+      $g.FillPath($lowLBrush, $lowerLeft)
+      $g.FillPath($lowRBrush, $lowerRight)
+      $lowLBrush.Dispose()
+      $lowRBrush.Dispose()
 
-      # Infinity flowing ribbon
-      $infPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(230, 255, 253, 248), 10.0)
+      # Upper wings luminous jade-mint gradient
+      $upLBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        (New-Object System.Drawing.PointF(86, 130)),
+        (New-Object System.Drawing.PointF(252, 264)),
+        [System.Drawing.Color]::FromArgb(255, 118, 212, 162),
+        [System.Drawing.Color]::FromArgb(255, 56, 136, 94)
+      )
+      $upRBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        (New-Object System.Drawing.PointF(426, 130)),
+        (New-Object System.Drawing.PointF(260, 264)),
+        [System.Drawing.Color]::FromArgb(255, 136, 224, 177),
+        [System.Drawing.Color]::FromArgb(255, 64, 148, 104)
+      )
+      $g.FillPath($upLBrush, $upperLeft)
+      $g.FillPath($upRBrush, $upperRight)
+      $upLBrush.Dispose()
+      $upRBrush.Dispose()
+
+      # Delicate translucent wing shimmer & organic venation
+      $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(110, 255, 253, 245), 3.0)
+      $g.DrawPath($rimPen, $upperLeft)
+      $g.DrawPath($rimPen, $upperRight)
+      $rimPen.Dispose()
+
+      $veinPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(85, 244, 255, 248), 2.8)
+      $veinPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+      $veinPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+      $g.DrawBezier($veinPen, 242, 248, 195, 204, 150, 172, 110, 166)
+      $g.DrawBezier($veinPen, 242, 254, 190, 232, 148, 222, 112, 218)
+      $g.DrawBezier($veinPen, 270, 248, 317, 204, 362, 172, 402, 166)
+      $g.DrawBezier($veinPen, 270, 254, 322, 232, 364, 222, 400, 218)
+      $g.DrawBezier($veinPen, 244, 278, 210, 304, 186, 330, 172, 352)
+      $g.DrawBezier($veinPen, 268, 278, 302, 304, 326, 330, 340, 352)
+      $veinPen.Dispose()
+
+      # Subtle golden wing-spot accents
+      $spotBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(130, 248, 220, 138))
+      $g.FillEllipse($spotBrush, 118, 172, 16, 16)
+      $g.FillEllipse($spotBrush, 378, 172, 16, 16)
+      $spotBrush.Dispose()
+
+      # Flowing infinity light ribbon
+      $infPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(235, 255, 253, 248), 9.0)
       $infPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
       $infPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
       $infPath = New-Object System.Drawing.Drawing2D.GraphicsPath
-      $infPath.AddBezier(180, 256, 180, 224, 224, 224, 256, 256)
-      $infPath.AddBezier(256, 256, 288, 288, 332, 288, 332, 256)
-      $infPath.AddBezier(332, 256, 332, 224, 288, 224, 256, 256)
-      $infPath.AddBezier(256, 256, 224, 288, 180, 288, 180, 256)
+      $infPath.AddBezier(184, 256, 184, 224, 226, 224, 256, 256)
+      $infPath.AddBezier(256, 256, 286, 288, 328, 288, 328, 256)
+      $infPath.AddBezier(328, 256, 328, 224, 286, 224, 256, 256)
+      $infPath.AddBezier(256, 256, 226, 288, 184, 288, 184, 256)
       $g.DrawPath($infPen, $infPath)
       $infPen.Dispose()
       $infPath.Dispose()
 
-      # Body & antennae
-      $bodyBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 35, 79, 55))
-      $g.FillEllipse($bodyBrush, 248, 198, 16, 118)
-      $antPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 35, 79, 55), 5.0)
+      # Sculpted butterfly body & head + delicate antennae
+      $bodyBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 29, 66, 46))
+      $g.FillEllipse($bodyBrush, 249, 206, 14, 110)
+      $g.FillEllipse($bodyBrush, 247, 192, 18, 18)
+      $antPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 29, 66, 46), 4.5)
       $antPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
       $antPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-      $g.DrawBezier($antPen, 252, 202, 242, 178, 228, 168, 216, 168)
-      $g.DrawBezier($antPen, 260, 202, 270, 178, 284, 168, 296, 168)
+      $g.DrawBezier($antPen, 252, 196, 240, 170, 224, 160, 212, 164)
+      $g.DrawBezier($antPen, 260, 196, 272, 170, 288, 160, 300, 164)
       $antPen.Dispose()
       $bodyBrush.Dispose()
 
-      # Central glowing AI sparkle
-      $sparkBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 238, 196, 100))
+      # Glowing halo + AI crystal sparkle above
+      $haloBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(70, 245, 208, 114))
+      $g.FillEllipse($haloBrush, 224, 114, 64, 64)
+      $haloBrush.Dispose()
+
+      $sparkBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 242, 198, 92))
       $sparkPts = [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF(256, 120)),
-        (New-Object System.Drawing.PointF(263, 145)),
-        (New-Object System.Drawing.PointF(288, 152)),
-        (New-Object System.Drawing.PointF(263, 159)),
-        (New-Object System.Drawing.PointF(256, 184)),
-        (New-Object System.Drawing.PointF(249, 159)),
-        (New-Object System.Drawing.PointF(224, 152)),
-        (New-Object System.Drawing.PointF(249, 145))
+        (New-Object System.Drawing.PointF(256, 112)),
+        (New-Object System.Drawing.PointF(263, 139)),
+        (New-Object System.Drawing.PointF(290, 146)),
+        (New-Object System.Drawing.PointF(263, 153)),
+        (New-Object System.Drawing.PointF(256, 180)),
+        (New-Object System.Drawing.PointF(249, 153)),
+        (New-Object System.Drawing.PointF(222, 146)),
+        (New-Object System.Drawing.PointF(249, 139))
       )
       $g.FillPolygon($sparkBrush, $sparkPts)
       $sparkBrush.Dispose()
 
       $centerDot = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 253, 248))
-      $g.FillEllipse($centerDot, 247, 247, 18, 18)
+      $g.FillEllipse($centerDot, 248, 248, 16, 16)
       $centerDot.Dispose()
     }
 
-    $leftPath.Dispose()
-    $rightPath.Dispose()
+    $upperLeft.Dispose()
+    $upperRight.Dispose()
+    $lowerLeft.Dispose()
+    $lowerRight.Dispose()
   }
 
   $g.Dispose()
@@ -157,4 +215,4 @@ New-MyAIBitmap -Size 512 -OutputPath "$imgDir\splash-icon.png" -Mode 'splash'
 New-MyAIBitmap -Size 96 -OutputPath "$imgDir\notification-icon.png" -Mode 'monochrome'
 New-MyAIBitmap -Size 64 -OutputPath "$imgDir\favicon.png" -Mode 'full'
 
-Write-Output "Generated all MyAI brand PNG assets."
+Write-Output "Regenerated layered MyAI brand PNG assets."

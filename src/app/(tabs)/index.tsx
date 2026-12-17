@@ -7,6 +7,13 @@ import { ButterflyCompanion } from '@/components/brand/ButterflyCompanion';
 import { MyAILogo } from '@/components/brand/MyAILogo';
 import { ProgressRing } from '@/components/charts/SvgCharts';
 import {
+  AmbientFloatingOrbs,
+  AnimatedEntrance,
+  AnimatedProgressBar,
+  BouncyPressable,
+  GradientSurface,
+} from '@/components/ui/AnimatedPrimitives';
+import {
   Card,
   PrimaryButton,
   ScreenContainer,
@@ -21,7 +28,7 @@ import { calculateWeightProgress, sumMealMacros } from '@/utils/calculations';
 import { formatDisplayDate, formatDisplayTime, getGreetingBucket } from '@/utils/date';
 
 const SECTION_LABELS: Record<DashboardSectionId, string> = {
-  progress: 'Daily Rhythm & Companion',
+  progress: 'Living Companion & Daily Quests',
   quick_actions: 'Four Quick Actions',
   schedule: "Today's Schedule",
   food_hydration: 'Food & Hydration Summary',
@@ -51,6 +58,7 @@ export default function DashboardScreen() {
   const tasks = useMyAIStore((s) => s.tasks);
   const dailyRhythmScore = useMyAIStore((s) => s.dailyRhythmScore);
   const butterflyStage = useMyAIStore((s) => s.butterflyStage);
+  const butterflyPoints = useMyAIStore((s) => s.butterflyPoints);
 
   const logWater = useMyAIStore((s) => s.logWater);
   const toggleTaskItem = useMyAIStore((s) => s.toggleTaskItem);
@@ -124,6 +132,45 @@ export default function DashboardScreen() {
   const habitsDoneCount = habitsToday.filter((h) => h.completedToday).length;
   const movementDoneCount = todayMovement.filter((m) => m.status === 'done').length;
 
+  const dailyQuests = [
+    {
+      id: 'q-water',
+      label: profile.language === 'tanglish' ? '500 ml Sip' : '500 ml Water',
+      xp: '+10 XP',
+      done: todayWaterMl >= 500,
+      route: '/modules/water',
+    },
+    {
+      id: 'q-meal',
+      label: profile.language === 'tanglish' ? '1 Meal Log' : 'Log a Meal',
+      xp: '+10 XP',
+      done: todayMeals.length >= 1,
+      route: '/modules/food',
+    },
+    {
+      id: 'q-move',
+      label: 'Move Break',
+      xp: '+10 XP',
+      done: movementDoneCount >= 1,
+      route: '/modules/movement',
+    },
+    {
+      id: 'q-habit',
+      label: '1 Habit',
+      xp: '+10 XP',
+      done: habitsDoneCount >= 1,
+      route: '/modules/habits',
+    },
+  ];
+  const questsDone = dailyQuests.filter((q) => q.done).length;
+
+  const personalHeroPrompt =
+    todayWaterMl < 500
+      ? t.prompts.waterQuestion
+      : todayMeals.length === 0
+        ? t.prompts.breakfastCheck
+        : t.prompts.goodProgress;
+
   const orderedSections = [...profile.dashboardSections].sort((a, b) => a.order - b.order);
 
   const toggleSectionVisibility = async (id: DashboardSectionId) => {
@@ -133,342 +180,457 @@ export default function DashboardScreen() {
     await updateProfile({ dashboardSections: next });
   };
 
-  const renderSection = (sec: DashboardSectionConfig) => {
+  const renderSection = (sec: DashboardSectionConfig, idx: number) => {
     if (!sec.visible) return null;
 
     switch (sec.id) {
       case 'progress':
         return (
-          <Card key={sec.id} elevated>
-            <View style={styles.progressRow}>
-              <ProgressRing
-                progressPct={dailyRhythmScore}
-                size={94}
-                label={`${dailyRhythmScore}%`}
-                sublabel="Rhythm"
-              />
-              <View style={styles.progressTextCol}>
-                <Text style={[styles.cardTitle, { color: c.text }]}>{t.prompts.goodProgress}</Text>
-                <Text style={[styles.cardSub, { color: c.textSecondary }]}>
-                  {t.prompts.oneStep}
-                </Text>
-                <View style={styles.pillRow}>
-                  <View style={[styles.statPill, { backgroundColor: c.waterSoft }]}>
-                    <Text style={[styles.statPillText, { color: c.water }]}>
-                      {todayWaterMl} ml
-                    </Text>
-                  </View>
-                  <View style={[styles.statPill, { backgroundColor: c.foodSoft }]}>
-                    <Text style={[styles.statPillText, { color: c.food }]}>
-                      {todayMeals.length} meals
-                    </Text>
-                  </View>
-                  <View style={[styles.statPill, { backgroundColor: c.sleepSoft }]}>
-                    <Text style={[styles.statPillText, { color: c.sleep }]}>
-                      {todaySleep && todaySleep.durationMinutes > 0
-                        ? `${(todaySleep.durationMinutes / 60).toFixed(1)}h sleep`
-                        : 'Sleep —'}
-                    </Text>
-                  </View>
+          <AnimatedEntrance key={sec.id} index={idx}>
+            <GradientSurface
+              startColor={c.surfaceElevated}
+              endColor={c.primarySoft}
+              borderColor={c.border}
+            >
+              <AmbientFloatingOrbs />
+              <View style={styles.heroTopRow}>
+                <View style={styles.heroLeft}>
+                  <Text style={[styles.heroPill, { color: c.primary, backgroundColor: c.surface }]}>
+                    {questsDone}/{dailyQuests.length} Daily Quests • {butterflyPoints} XP
+                  </Text>
+                  <Text style={[styles.heroGreeting, { color: c.text }]}>
+                    {personalHeroPrompt}
+                  </Text>
+                  <Text style={[styles.heroSub, { color: c.textSecondary }]}>
+                    {todaySleep && todaySleep.durationMinutes > 0
+                      ? `Rested ${(todaySleep.durationMinutes / 60).toFixed(1)}h • ${t.prompts.oneStep}`
+                      : t.prompts.oneStep}
+                  </Text>
                 </View>
+
+                <ProgressRing
+                  progressPct={dailyRhythmScore}
+                  size={84}
+                  strokeWidth={9}
+                  label={`${dailyRhythmScore}%`}
+                  sublabel="Rhythm"
+                />
               </View>
+
               {profile.gamificationEnabled && (
-                <Pressable onPress={() => router.push('/(tabs)/insights')}>
-                  <ButterflyCompanion stage={butterflyStage} size={62} compact />
-                </Pressable>
+                <View style={styles.companionEmbedded}>
+                  <ButterflyCompanion
+                    stage={butterflyStage}
+                    points={butterflyPoints}
+                    size={76}
+                  />
+                </View>
               )}
-            </View>
-          </Card>
+
+              {/* Gamified Daily Harmony Quests */}
+              <View style={styles.questGrid}>
+                {dailyQuests.map((q) => (
+                  <BouncyPressable
+                    key={q.id}
+                    onPress={() => router.push(q.route as never)}
+                    style={styles.questItemWrap}
+                  >
+                    <View
+                      style={[
+                        styles.questChip,
+                        {
+                          backgroundColor: q.done ? c.primary : c.surface,
+                          borderColor: q.done ? c.primary : c.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={q.done ? 'checkmark-circle' : 'sparkles-outline'}
+                        size={14}
+                        color={q.done ? c.primaryText : c.primary}
+                      />
+                      <Text
+                        style={[
+                          styles.questLabel,
+                          { color: q.done ? c.primaryText : c.text },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {q.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.questXp,
+                          { color: q.done ? c.primaryText : c.textMuted },
+                        ]}
+                      >
+                        {q.done ? 'Done' : q.xp}
+                      </Text>
+                    </View>
+                  </BouncyPressable>
+                ))}
+              </View>
+            </GradientSurface>
+          </AnimatedEntrance>
         );
 
       case 'quick_actions':
         return (
-          <View key={sec.id} style={styles.sectionBlock}>
-            <SectionTitle title="Quick Access" subtitle="One-tap everyday essentials" />
+          <AnimatedEntrance key={sec.id} index={idx} style={styles.sectionBlock}>
+            <SectionTitle title="Quick Rhythm" subtitle="Tap a card to log in seconds" />
             <View style={styles.quickGrid}>
-              <Pressable
+              <BouncyPressable
                 onPress={() => router.push('/modules/water')}
-                style={[styles.quickCard, { backgroundColor: c.waterSoft, borderColor: c.borderSubtle }]}
+                style={styles.quickHalf}
               >
-                <View style={styles.quickTopRow}>
-                  <Ionicons name="water" size={20} color={c.water} />
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      logWater(250);
-                    }}
-                    style={[styles.quickMiniBtn, { backgroundColor: c.surface }]}
-                  >
-                    <Text style={[styles.quickMiniText, { color: c.water }]}>+250 ml</Text>
-                  </Pressable>
-                </View>
-                <Text style={[styles.quickTitle, { color: c.text }]}>{t.quickActions.water}</Text>
-                <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
-                  {todayWaterMl} / {profile.hydrationTargetMl} ml ({waterPct}%)
-                </Text>
-              </Pressable>
+                <GradientSurface
+                  startColor={c.surface}
+                  endColor={c.waterSoft}
+                  borderColor={c.borderSubtle}
+                  borderRadius={20}
+                  style={styles.quickCardInner}
+                >
+                  <View style={styles.quickTopRow}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.waterSoft }]}>
+                      <Ionicons name="water" size={18} color={c.water} />
+                    </View>
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        logWater(250);
+                      }}
+                      style={[styles.quickMiniBtn, { backgroundColor: c.water }]}
+                    >
+                      <Text style={styles.quickMiniTextWhite}>+250 ml</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={[styles.quickTitle, { color: c.text }]}>
+                    {t.quickActions.water}
+                  </Text>
+                  <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
+                    {todayWaterMl} / {profile.hydrationTargetMl} ml
+                  </Text>
+                  <AnimatedProgressBar progressPct={waterPct} color={c.water} height={6} />
+                </GradientSurface>
+              </BouncyPressable>
 
-              <Pressable
+              <BouncyPressable
                 onPress={() => router.push('/modules/medicine')}
-                style={[
-                  styles.quickCard,
-                  { backgroundColor: c.medicineSoft, borderColor: c.borderSubtle },
-                ]}
+                style={styles.quickHalf}
               >
-                <View style={styles.quickTopRow}>
-                  <Ionicons name="medkit" size={20} color={c.medicine} />
-                  <Text style={[styles.quickBadge, { color: c.medicine }]}>
-                    {takenMeds.length}/{medicinesToday.length}
+                <GradientSurface
+                  startColor={c.surface}
+                  endColor={c.medicineSoft}
+                  borderColor={c.borderSubtle}
+                  borderRadius={20}
+                  style={styles.quickCardInner}
+                >
+                  <View style={styles.quickTopRow}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.medicineSoft }]}>
+                      <Ionicons name="medkit" size={18} color={c.medicine} />
+                    </View>
+                    <Text style={[styles.quickBadge, { color: c.medicine }]}>
+                      {takenMeds.length}/{medicinesToday.length}
+                    </Text>
+                  </View>
+                  <Text style={[styles.quickTitle, { color: c.text }]}>
+                    {t.quickActions.medicine}
                   </Text>
-                </View>
-                <Text style={[styles.quickTitle, { color: c.text }]}>
-                  {t.quickActions.medicine}
-                </Text>
-                <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
-                  {pendingMeds.length > 0
-                    ? `${pendingMeds.length} pending today`
-                    : medicinesToday.length > 0
-                      ? 'All checked!'
-                      : 'Configure slots'}
-                </Text>
-              </Pressable>
+                  <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
+                    {pendingMeds.length > 0
+                      ? `${pendingMeds.length} pending now`
+                      : medicinesToday.length > 0
+                        ? 'All checked!'
+                        : 'Set slots'}
+                  </Text>
+                  <AnimatedProgressBar
+                    progressPct={
+                      medicinesToday.length > 0
+                        ? Math.round((takenMeds.length / medicinesToday.length) * 100)
+                        : 0
+                    }
+                    color={c.medicine}
+                    height={6}
+                  />
+                </GradientSurface>
+              </BouncyPressable>
 
-              <Pressable
+              <BouncyPressable
                 onPress={() => router.push('/modules/food')}
-                style={[styles.quickCard, { backgroundColor: c.foodSoft, borderColor: c.borderSubtle }]}
+                style={styles.quickHalf}
               >
-                <View style={styles.quickTopRow}>
-                  <Ionicons name="restaurant" size={20} color={c.food} />
-                  <Text style={[styles.quickBadge, { color: c.food }]}>
-                    ~{macros.caloriesEst}
+                <GradientSurface
+                  startColor={c.surface}
+                  endColor={c.foodSoft}
+                  borderColor={c.borderSubtle}
+                  borderRadius={20}
+                  style={styles.quickCardInner}
+                >
+                  <View style={styles.quickTopRow}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.foodSoft }]}>
+                      <Ionicons name="restaurant" size={18} color={c.food} />
+                    </View>
+                    <Text style={[styles.quickBadge, { color: c.food }]}>
+                      ~{macros.caloriesEst}
+                    </Text>
+                  </View>
+                  <Text style={[styles.quickTitle, { color: c.text }]}>{t.quickActions.food}</Text>
+                  <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
+                    {todayMeals.length > 0
+                      ? `${todayMeals.length} items • ${macros.proteinGEst}g P`
+                      : 'Quick Indian log'}
                   </Text>
-                </View>
-                <Text style={[styles.quickTitle, { color: c.text }]}>{t.quickActions.food}</Text>
-                <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
-                  {todayMeals.length > 0 ? `${todayMeals.length} items logged` : 'Log a meal'}
-                </Text>
-              </Pressable>
+                </GradientSurface>
+              </BouncyPressable>
 
-              <Pressable
+              <BouncyPressable
                 onPress={() => router.push('/modules/tasks')}
-                style={[
-                  styles.quickCard,
-                  { backgroundColor: c.primarySoft, borderColor: c.borderSubtle },
-                ]}
+                style={styles.quickHalf}
               >
-                <View style={styles.quickTopRow}>
-                  <Ionicons name="checkbox" size={20} color={c.primary} />
-                  <Text style={[styles.quickBadge, { color: c.primary }]}>
-                    {pendingTasks.length}
+                <GradientSurface
+                  startColor={c.surface}
+                  endColor={c.primarySoft}
+                  borderColor={c.borderSubtle}
+                  borderRadius={20}
+                  style={styles.quickCardInner}
+                >
+                  <View style={styles.quickTopRow}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.primarySoft }]}>
+                      <Ionicons name="checkbox" size={18} color={c.primary} />
+                    </View>
+                    <Text style={[styles.quickBadge, { color: c.primary }]}>
+                      {pendingTasks.length}
+                    </Text>
+                  </View>
+                  <Text style={[styles.quickTitle, { color: c.text }]}>{t.quickActions.tasks}</Text>
+                  <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
+                    {pendingTasks.length > 0 ? `${pendingTasks.length} due today` : 'All clear!'}
                   </Text>
-                </View>
-                <Text style={[styles.quickTitle, { color: c.text }]}>{t.quickActions.tasks}</Text>
-                <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
-                  {pendingTasks.length > 0 ? `${pendingTasks.length} due today` : 'All clear'}
-                </Text>
-              </Pressable>
+                </GradientSurface>
+              </BouncyPressable>
             </View>
-          </View>
+          </AnimatedEntrance>
         );
 
       case 'schedule':
         return (
-          <Card key={sec.id}>
-            <SectionTitle
-              title="Today's Schedule"
-              subtitle="Tasks & upcoming medicine reminders"
-              rightAction={
-                <Pressable onPress={() => router.push('/modules/tasks')}>
-                  <Text style={[styles.linkText, { color: c.primary }]}>View all</Text>
-                </Pressable>
-              }
-            />
-            <View style={styles.listGap}>
-              {pendingMeds.slice(0, 2).map((med) => (
-                <Pressable
-                  key={`med-${med.id}`}
-                  onPress={() => router.push('/modules/medicine')}
-                  style={[styles.scheduleRow, { backgroundColor: c.backgroundSecondary }]}
-                >
-                  <Ionicons name="time-outline" size={18} color={c.medicine} />
-                  <Text style={[styles.scheduleTitle, { color: c.text }]} numberOfLines={1}>
-                    {profile.lockScreenPrivacy ? 'Scheduled medicine' : med.name}
+          <AnimatedEntrance key={sec.id} index={idx}>
+            <Card>
+              <SectionTitle
+                title="Today's Flow"
+                subtitle="Upcoming medicines & tasks"
+                rightAction={
+                  <Pressable onPress={() => router.push('/modules/tasks')}>
+                    <Text style={[styles.linkText, { color: c.primary }]}>View all</Text>
+                  </Pressable>
+                }
+              />
+              <View style={styles.listGap}>
+                {pendingMeds.slice(0, 2).map((med) => (
+                  <BouncyPressable
+                    key={`med-${med.id}`}
+                    onPress={() => router.push('/modules/medicine')}
+                  >
+                    <View style={[styles.scheduleRow, { backgroundColor: c.medicineSoft }]}>
+                      <Ionicons name="time-outline" size={18} color={c.medicine} />
+                      <Text style={[styles.scheduleTitle, { color: c.text }]} numberOfLines={1}>
+                        {profile.lockScreenPrivacy ? 'Scheduled medicine' : med.name}
+                      </Text>
+                      <Text style={[styles.scheduleTime, { color: c.medicine }]}>
+                        {formatDisplayTime(med.scheduleTime)}
+                      </Text>
+                    </View>
+                  </BouncyPressable>
+                ))}
+                {pendingTasks.slice(0, 3).map((task) => (
+                  <BouncyPressable
+                    key={`task-${task.id}`}
+                    onPress={() => toggleTaskItem(task.id)}
+                  >
+                    <View style={[styles.scheduleRow, { backgroundColor: c.backgroundSecondary }]}>
+                      <Ionicons
+                        name={task.isCompleted ? 'checkbox' : 'square-outline'}
+                        size={18}
+                        color={c.primary}
+                      />
+                      <Text style={[styles.scheduleTitle, { color: c.text }]} numberOfLines={1}>
+                        {task.title}
+                      </Text>
+                      {task.dueTime ? (
+                        <Text style={[styles.scheduleTime, { color: c.textSecondary }]}>
+                          {formatDisplayTime(task.dueTime)}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </BouncyPressable>
+                ))}
+                {pendingMeds.length === 0 && pendingTasks.length === 0 && (
+                  <Text style={[styles.emptyHint, { color: c.textSecondary }]}>
+                    {t.prompts.takeItEasy}
                   </Text>
-                  <Text style={[styles.scheduleTime, { color: c.textSecondary }]}>
-                    {formatDisplayTime(med.scheduleTime)}
-                  </Text>
-                </Pressable>
-              ))}
-              {pendingTasks.slice(0, 3).map((task) => (
-                <Pressable
-                  key={`task-${task.id}`}
-                  onPress={() => toggleTaskItem(task.id)}
-                  style={[styles.scheduleRow, { backgroundColor: c.backgroundSecondary }]}
-                >
-                  <Ionicons
-                    name={task.isCompleted ? 'checkbox' : 'square-outline'}
-                    size={18}
-                    color={c.primary}
-                  />
-                  <Text style={[styles.scheduleTitle, { color: c.text }]} numberOfLines={1}>
-                    {task.title}
-                  </Text>
-                  {task.dueTime ? (
-                    <Text style={[styles.scheduleTime, { color: c.textSecondary }]}>
-                      {formatDisplayTime(task.dueTime)}
-                    </Text>
-                  ) : null}
-                </Pressable>
-              ))}
-              {pendingMeds.length === 0 && pendingTasks.length === 0 && (
-                <Text style={[styles.emptyHint, { color: c.textSecondary }]}>
-                  {t.prompts.takeItEasy}
-                </Text>
-              )}
-            </View>
-          </Card>
+                )}
+              </View>
+            </Card>
+          </AnimatedEntrance>
         );
 
       case 'food_hydration':
         return (
-          <Card key={sec.id}>
-            <SectionTitle
-              title="Food & Hydration Summary"
-              subtitle="Household nutrition estimates & water flow"
-              rightAction={
-                <Pressable onPress={() => router.push('/modules/food')}>
-                  <Text style={[styles.linkText, { color: c.primary }]}>Open</Text>
-                </Pressable>
-              }
-            />
-            <View style={styles.summarySplit}>
-              <View style={[styles.summaryBox, { backgroundColor: c.foodSoft }]}>
-                <Text style={[styles.summaryNum, { color: c.text }]}>
-                  ~{macros.caloriesEst} kcal
-                </Text>
-                <Text style={[styles.summaryCaption, { color: c.textSecondary }]}>
-                  C {macros.carbsGEst}g • P {macros.proteinGEst}g • F {macros.fatGEst}g
-                </Text>
+          <AnimatedEntrance key={sec.id} index={idx}>
+            <Card>
+              <SectionTitle
+                title="Nutrition & Water Balance"
+                subtitle="Household estimates"
+                rightAction={
+                  <Pressable onPress={() => router.push('/modules/food')}>
+                    <Text style={[styles.linkText, { color: c.primary }]}>Open Food</Text>
+                  </Pressable>
+                }
+              />
+              <View style={styles.summarySplit}>
+                <View style={[styles.summaryBox, { backgroundColor: c.foodSoft }]}>
+                  <Text style={[styles.summaryNum, { color: c.text }]}>
+                    ~{macros.caloriesEst} kcal
+                  </Text>
+                  <Text style={[styles.summaryCaption, { color: c.textSecondary }]}>
+                    C {macros.carbsGEst}g • P {macros.proteinGEst}g • F {macros.fatGEst}g
+                  </Text>
+                </View>
+                <View style={[styles.summaryBox, { backgroundColor: c.waterSoft }]}>
+                  <Text style={[styles.summaryNum, { color: c.text }]}>{todayWaterMl} ml</Text>
+                  <Text style={[styles.summaryCaption, { color: c.textSecondary }]}>
+                    {waterPct}% of {profile.hydrationTargetMl} ml
+                  </Text>
+                </View>
               </View>
-              <View style={[styles.summaryBox, { backgroundColor: c.waterSoft }]}>
-                <Text style={[styles.summaryNum, { color: c.text }]}>{todayWaterMl} ml</Text>
-                <Text style={[styles.summaryCaption, { color: c.textSecondary }]}>
-                  Target {profile.hydrationTargetMl} ml ({waterPct}%)
-                </Text>
-              </View>
-            </View>
-          </Card>
+            </Card>
+          </AnimatedEntrance>
         );
 
       case 'weight_journey':
         return weightSummary ? (
-          <Card key={sec.id}>
-            <SectionTitle
-              title="Weight Journey"
-              subtitle={
-                weightSummary.inMaintenanceRange
-                  ? 'Maintenance mode — steady balance'
-                  : `Next gentle milestone: ${weightSummary.activeTargetKg} kg`
-              }
-              rightAction={
-                <Pressable onPress={() => router.push('/modules/weight')}>
-                  <Text style={[styles.linkText, { color: c.primary }]}>Log / View</Text>
-                </Pressable>
-              }
-            />
-            <View style={styles.weightPathRow}>
-              <Text style={[styles.weightVal, { color: c.text }]}>
-                {weightSummary.currentWeightKg} kg
-              </Text>
-              <Text style={[styles.weightMeta, { color: c.textSecondary }]}>
-                Started {weightSummary.startingWeightKg} kg → {weightSummary.firstMilestoneKg} kg →{' '}
-                {weightSummary.goalWeightKg} kg
-              </Text>
-            </View>
-            <View style={[styles.progressBarTrack, { backgroundColor: c.chartGrid }]}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  {
-                    backgroundColor: c.primary,
-                    width: `${Math.max(4, weightSummary.overallProgressPct)}%`,
-                  },
-                ]}
-              />
-            </View>
-          </Card>
+          <AnimatedEntrance key={sec.id} index={idx}>
+            <BouncyPressable onPress={() => router.push('/modules/weight')}>
+              <GradientSurface
+                startColor={c.surface}
+                endColor={c.secondarySoft}
+                borderColor={c.borderSubtle}
+                borderRadius={20}
+              >
+                <SectionTitle
+                  title="Weight Journey"
+                  subtitle={
+                    weightSummary.inMaintenanceRange
+                      ? 'Maintenance mode — calm balance'
+                      : `Next milestone: ${weightSummary.activeTargetKg} kg`
+                  }
+                  rightAction={
+                    <Text style={[styles.linkText, { color: c.primary }]}>Details →</Text>
+                  }
+                />
+                <View style={styles.weightPathRow}>
+                  <Text style={[styles.weightVal, { color: c.text }]}>
+                    {weightSummary.currentWeightKg} kg
+                  </Text>
+                  <Text style={[styles.weightMeta, { color: c.textSecondary }]}>
+                    {weightSummary.startingWeightKg} kg → {weightSummary.firstMilestoneKg} kg →{' '}
+                    {weightSummary.goalWeightKg} kg
+                  </Text>
+                </View>
+                <AnimatedProgressBar
+                  progressPct={Math.max(4, weightSummary.overallProgressPct)}
+                  color={c.primary}
+                  height={9}
+                />
+              </GradientSurface>
+            </BouncyPressable>
+          </AnimatedEntrance>
         ) : null;
 
       case 'habits_movement':
         return (
-          <Card key={sec.id}>
-            <SectionTitle
-              title="Habits & Movement"
-              subtitle={`${habitsDoneCount}/${habitsToday.length} habits • ${movementDoneCount} movement breaks`}
-              rightAction={
-                <Pressable onPress={() => router.push('/modules/habits')}>
-                  <Text style={[styles.linkText, { color: c.primary }]}>Habits</Text>
-                </Pressable>
-              }
-            />
-            <View style={styles.habitChipWrap}>
-              {habitsToday.slice(0, 4).map((h) => (
-                <Pressable
-                  key={h.id}
-                  onPress={() => toggleHabit(h.id)}
-                  style={[
-                    styles.habitQuickPill,
-                    {
-                      backgroundColor: h.completedToday ? c.primarySoft : c.backgroundSecondary,
-                      borderColor: h.completedToday ? c.primary : c.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={h.completedToday ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={16}
-                    color={h.completedToday ? c.primary : c.textMuted}
-                  />
-                  <Text style={[styles.habitPillText, { color: c.text }]} numberOfLines={1}>
-                    {profile.language === 'tanglish' && h.titleTanglish ? h.titleTanglish : h.title}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Pressable
-              onPress={() => router.push('/modules/movement')}
-              style={[styles.moveBanner, { backgroundColor: c.movementSoft }]}
-            >
-              <Ionicons name="walk-outline" size={18} color={c.movement} />
-              <Text style={[styles.moveText, { color: c.text }]}>{t.prompts.movementBreak}</Text>
-            </Pressable>
-          </Card>
+          <AnimatedEntrance key={sec.id} index={idx}>
+            <Card>
+              <SectionTitle
+                title="Habits & Movement"
+                subtitle={`${habitsDoneCount}/${habitsToday.length} habits • ${movementDoneCount} breaks`}
+                rightAction={
+                  <Pressable onPress={() => router.push('/modules/habits')}>
+                    <Text style={[styles.linkText, { color: c.primary }]}>All Habits</Text>
+                  </Pressable>
+                }
+              />
+              <View style={styles.habitChipWrap}>
+                {habitsToday.slice(0, 4).map((h) => (
+                  <BouncyPressable
+                    key={h.id}
+                    onPress={() => toggleHabit(h.id)}
+                    style={styles.habitPillHalf}
+                  >
+                    <View
+                      style={[
+                        styles.habitQuickPill,
+                        {
+                          backgroundColor: h.completedToday ? c.primarySoft : c.backgroundSecondary,
+                          borderColor: h.completedToday ? c.primary : c.border,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={h.completedToday ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={16}
+                        color={h.completedToday ? c.primary : c.textMuted}
+                      />
+                      <Text style={[styles.habitPillText, { color: c.text }]} numberOfLines={1}>
+                        {profile.language === 'tanglish' && h.titleTanglish
+                          ? h.titleTanglish
+                          : h.title}
+                      </Text>
+                    </View>
+                  </BouncyPressable>
+                ))}
+              </View>
+              <BouncyPressable onPress={() => router.push('/modules/movement')}>
+                <View style={[styles.moveBanner, { backgroundColor: c.movementSoft }]}>
+                  <Ionicons name="walk-outline" size={18} color={c.movement} />
+                  <Text style={[styles.moveText, { color: c.text }]}>{t.prompts.movementBreak}</Text>
+                </View>
+              </BouncyPressable>
+            </Card>
+          </AnimatedEntrance>
         );
 
       case 'insight':
         return topInsight ? (
-          <Card key={sec.id}>
-            <SectionTitle
-              title="Personal Insight"
-              subtitle="100% offline from your logs"
-              rightAction={
-                <Pressable onPress={() => router.push('/(tabs)/insights')}>
-                  <Text style={[styles.linkText, { color: c.primary }]}>Ask MyAI</Text>
-                </Pressable>
-              }
-            />
-            <Text style={[styles.insightText, { color: c.text }]}>{topInsight.message}</Text>
-          </Card>
+          <AnimatedEntrance key={sec.id} index={idx}>
+            <BouncyPressable onPress={() => router.push('/(tabs)/insights')}>
+              <GradientSurface
+                startColor={c.surface}
+                endColor={c.accentSoft}
+                borderColor={c.borderSubtle}
+                borderRadius={20}
+              >
+                <SectionTitle
+                  title="Companion Insight"
+                  subtitle="100% private & offline"
+                  rightAction={
+                    <Text style={[styles.linkText, { color: c.primary }]}>Ask MyAI →</Text>
+                  }
+                />
+                <Text style={[styles.insightText, { color: c.text }]}>{topInsight.message}</Text>
+              </GradientSurface>
+            </BouncyPressable>
+          </AnimatedEntrance>
         ) : null;
     }
   };
 
   return (
     <ScreenContainer>
-      {/* Top Greeting Header */}
+      {/* Top Personalized Header */}
       <View style={styles.topHeader}>
         <View style={styles.greetingLeft}>
-          <MyAILogo variant="icon" size={38} />
+          <MyAILogo variant="icon" size={44} />
           <View>
             <Text style={[styles.greetingTitle, { color: c.text }]}>
               {greetingWord}, {profile.displayName}
@@ -478,17 +640,15 @@ export default function DashboardScreen() {
             </Text>
           </View>
         </View>
-        <Pressable
-          onPress={() => setCustomizeOpen(true)}
-          style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}
-        >
-          <Ionicons name="options-outline" size={20} color={c.text} />
-        </Pressable>
+        <BouncyPressable onPress={() => setCustomizeOpen(true)}>
+          <View style={[styles.iconBtn, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <Ionicons name="options-outline" size={20} color={c.text} />
+          </View>
+        </BouncyPressable>
       </View>
 
-      {orderedSections.map(renderSection)}
+      {orderedSections.map((sec, idx) => renderSection(sec, idx))}
 
-      {/* Customize Dashboard Modal */}
       <Modal
         visible={customizeOpen}
         transparent
@@ -499,7 +659,7 @@ export default function DashboardScreen() {
           <View style={[styles.modalSheet, { backgroundColor: c.surface, borderColor: c.border }]}>
             <Text style={[styles.modalTitle, { color: c.text }]}>Customize Dashboard</Text>
             <Text style={[styles.modalSub, { color: c.textSecondary }]}>
-              Show only the summaries that feel helpful to you.
+              Keep your home screen calm and focused on what matters today.
             </Text>
             <View style={styles.modalList}>
               {orderedSections.map((sec) => (
@@ -527,7 +687,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   greetingLeft: {
     flexDirection: 'row',
@@ -539,47 +699,73 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   dateText: {
-    fontSize: 13,
+    fontSize: 12,
     marginTop: 1,
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progressRow: {
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  progressTextCol: {
+  heroLeft: {
     flex: 1,
-    gap: 4,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  cardSub: {
-    fontSize: 13,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 6,
-    marginTop: 4,
   },
-  statPill: {
-    paddingHorizontal: 8,
+  heroPill: {
+    alignSelf: 'flex-start',
+    fontSize: 11,
+    fontWeight: '800',
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
+    overflow: 'hidden',
   },
-  statPillText: {
-    fontSize: 11,
+  heroGreeting: {
+    fontSize: 17,
+    fontWeight: '800',
+    lineHeight: 22,
+  },
+  heroSub: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  companionEmbedded: {
+    marginTop: 14,
+  },
+  questGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  questItemWrap: {
+    width: '48.6%',
+  },
+  questChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  questLabel: {
+    flex: 1,
+    fontSize: 12,
     fontWeight: '700',
+  },
+  questXp: {
+    fontSize: 10,
+    fontWeight: '800',
   },
   sectionBlock: {
     gap: 10,
@@ -589,34 +775,43 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
-  quickCard: {
-    width: '48.3%',
-    borderRadius: 18,
+  quickHalf: {
+    width: '48.4%',
+  },
+  quickCardInner: {
     padding: 14,
-    borderWidth: 1,
     gap: 6,
+    minHeight: 116,
   },
   quickTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  quickIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   quickMiniBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
   },
-  quickMiniText: {
+  quickMiniTextWhite: {
+    color: '#FFFFFF',
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   quickBadge: {
     fontSize: 13,
     fontWeight: '800',
   },
   quickTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     marginTop: 2,
   },
   quickMeta: {
@@ -635,8 +830,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingVertical: 11,
+    borderRadius: 13,
   },
   scheduleTitle: {
     flex: 1,
@@ -645,7 +840,7 @@ const styles = StyleSheet.create({
   },
   scheduleTime: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   emptyHint: {
     fontSize: 13,
@@ -682,43 +877,36 @@ const styles = StyleSheet.create({
   weightMeta: {
     fontSize: 12,
   },
-  progressBarTrack: {
-    height: 8,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: 8,
-    borderRadius: 999,
-  },
   habitChipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 10,
   },
+  habitPillHalf: {
+    width: '48.5%',
+  },
   habitQuickPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 12,
     borderWidth: 1,
-    maxWidth: '48%',
   },
   habitPillText: {
     fontSize: 12,
     fontWeight: '600',
-    flexShrink: 1,
+    flex: 1,
   },
   moveBanner: {
     marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 10,
-    borderRadius: 12,
+    padding: 11,
+    borderRadius: 13,
   },
   moveText: {
     flex: 1,

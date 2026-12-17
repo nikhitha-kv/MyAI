@@ -33,5 +33,5 @@
 - Documented honestly in `docs/QA_TEST_REPORT.md` and `docs/ANDROID_NATIVE_AND_NOTIFICATIONS.md`.
 
 ## Latest Build Status
-- Signed Release APK verified at `dist/MyAI-release.apk` (61,383,514 bytes).
+- Signed Release APK verified at `dist/MyAI-release.apk` (61,540,082 bytes) including layered butterfly branding, soft light/dark theme gradients, Reanimated micro-animations, gamified Daily Harmony Quests, and warm anti-nag notifications.
 - Debug APK available at `dist/MyAI-debug.apk` (138,217,873 bytes).

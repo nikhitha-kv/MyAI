@@ -27,6 +27,7 @@ function RootNavigatorShell() {
   const logWater = useMyAIStore((s) => s.logWater);
   const respondWakeCheckin = useMyAIStore((s) => s.respondWakeCheckin);
   const logMovementBreak = useMyAIStore((s) => s.logMovementBreak);
+  const updateNotifPref = useMyAIStore((s) => s.updateNotifPref);
 
   useEffect(() => {
     registerForegroundNotificationHandler();
@@ -86,6 +87,10 @@ function RootNavigatorShell() {
         await actOnMedicine(medId, 'skipped');
       } else if (actionId === 'WATER_250') {
         await logWater(250);
+      } else if (actionId === 'WATER_QUIET_TODAY') {
+        const endOfDay = new Date();
+        endOfDay.setHours(23, 59, 0, 0);
+        await updateNotifPref('hydration', { pauseUntil: endOfDay.toISOString() });
       } else if (actionId === 'WAKE_AWAKE') {
         await respondWakeCheckin('awake');
       } else if (actionId === 'WAKE_SNOOZE') {
@@ -97,6 +102,9 @@ function RootNavigatorShell() {
       } else if (actionId === 'MOVE_SNOOZE') {
         await logMovementBreak('snoozed', 0);
       } else if (actionId === 'MOVE_SKIP') {
+        const endOfDay = new Date();
+        endOfDay.setHours(23, 59, 0, 0);
+        await updateNotifPref('movement', { pauseUntil: endOfDay.toISOString() });
         await logMovementBreak('skipped', 0);
       } else if (actionId === Notifications.DEFAULT_ACTION_IDENTIFIER) {
         if (channelKey === 'medicine') router.push('/modules/medicine');
@@ -108,7 +116,7 @@ function RootNavigatorShell() {
       }
     });
     return () => sub.remove();
-  }, [actOnMedicine, logMovementBreak, logWater, respondWakeCheckin, router]);
+  }, [actOnMedicine, logMovementBreak, logWater, respondWakeCheckin, router, updateNotifPref]);
 
   if (initError) {
     return (

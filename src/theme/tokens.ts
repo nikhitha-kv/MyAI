@@ -110,8 +110,8 @@ export const THEMES: Record<ThemeId, AppTheme> = {
     decorations: {
       showBotanicalAccents: false,
       showStars: false,
-      gradientTop: '#F7FAF5',
-      gradientBottom: '#ECF6E8',
+      gradientTop: '#FAFDF8',
+      gradientBottom: '#E0F1DE',
     },
   },
   dark_aqua: {
@@ -166,8 +166,8 @@ export const THEMES: Record<ThemeId, AppTheme> = {
     decorations: {
       showBotanicalAccents: false,
       showStars: false,
-      gradientTop: '#0A1716',
-      gradientBottom: '#102926',
+      gradientTop: '#071413',
+      gradientBottom: '#133531',
     },
   },
   butterfly_garden: {
@@ -222,8 +222,8 @@ export const THEMES: Record<ThemeId, AppTheme> = {
     decorations: {
       showBotanicalAccents: true,
       showStars: false,
-      gradientTop: '#FAF8F2',
-      gradientBottom: '#EDF3E5',
+      gradientTop: '#FCF9F2',
+      gradientBottom: '#E6F0DF',
     },
   },
   galaxy: {
@@ -278,8 +278,8 @@ export const THEMES: Record<ThemeId, AppTheme> = {
     decorations: {
       showBotanicalAccents: false,
       showStars: true,
-      gradientTop: '#090D1D',
-      gradientBottom: '#101B38',
+      gradientTop: '#070B19',
+      gradientBottom: '#152248',
     },
   },
 };

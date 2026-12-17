@@ -4,6 +4,11 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { WATER_PRESETS_ML } from '@/constants/defaults';
 import { ProgressRing, SimpleBarChart } from '@/components/charts/SvgCharts';
+import {
+  AnimatedProgressBar,
+  BouncyPressable,
+  GradientSurface,
+} from '@/components/ui/AnimatedPrimitives';
 import { ModuleHeader } from '@/components/ui/ModuleHeader';
 import {
   Card,
@@ -109,7 +114,11 @@ export default function HydrationTrackerScreen() {
         }
       />
 
-      <Card elevated>
+      <GradientSurface
+        startColor={c.surfaceElevated}
+        endColor={c.waterSoft}
+        borderColor={c.border}
+      >
         <View style={styles.heroRow}>
           <ProgressRing
             progressPct={pct}
@@ -124,9 +133,10 @@ export default function HydrationTrackerScreen() {
             <Text style={[styles.targetText, { color: c.textSecondary }]}>
               of your {targetMl} ml daily goal
             </Text>
+            <AnimatedProgressBar progressPct={pct} color={c.water} height={8} />
             <Text style={[styles.hintText, { color: c.water }]}>
               {todayWaterMl >= targetMl
-                ? 'Reminders paused automatically for today!'
+                ? 'Goal achieved — gentle reminders paused for today!'
                 : `${Math.max(0, targetMl - todayWaterMl)} ml remaining`}
             </Text>
           </View>
@@ -134,21 +144,24 @@ export default function HydrationTrackerScreen() {
 
         <View style={styles.presetRow}>
           {WATER_PRESETS_ML.map((ml) => (
-            <Pressable
+            <BouncyPressable
               key={ml}
               onPress={() => logWater(ml)}
-              style={({ pressed }) => [
-                styles.presetBtn,
-                {
-                  backgroundColor: c.waterSoft,
-                  borderColor: c.water,
-                  opacity: pressed ? 0.8 : 1,
-                },
-              ]}
+              style={styles.flexOne}
             >
-              <Ionicons name="water" size={18} color={c.water} />
-              <Text style={[styles.presetText, { color: c.water }]}>+{ml} ml</Text>
-            </Pressable>
+              <View
+                style={[
+                  styles.presetBtn,
+                  {
+                    backgroundColor: c.surface,
+                    borderColor: c.water,
+                  },
+                ]}
+              >
+                <Ionicons name="water" size={18} color={c.water} />
+                <Text style={[styles.presetText, { color: c.water }]}>+{ml} ml</Text>
+              </View>
+            </BouncyPressable>
           ))}
         </View>
 
@@ -163,7 +176,7 @@ export default function HydrationTrackerScreen() {
           </View>
           <PrimaryButton label="Add Custom" onPress={handleLogCustom} />
         </View>
-      </Card>
+      </GradientSurface>
 
       <Card>
         <SectionTitle title="7-Day Hydration Flow" subtitle="Daily totals in ml" />
