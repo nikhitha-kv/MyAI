@@ -11,9 +11,9 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: THEMES.pastel_green,
-  preference: 'pastel_green',
-  resolvedThemeId: 'pastel_green',
+  theme: THEMES.mixed_pastel,
+  preference: 'mixed_pastel',
+  resolvedThemeId: 'mixed_pastel',
 });
 
 export function resolveThemeId(
@@ -21,9 +21,9 @@ export function resolveThemeId(
   systemScheme: 'light' | 'dark' | null | undefined
 ): ThemeId {
   if (preference === 'system') {
-    return systemScheme === 'dark' ? 'dark_aqua' : 'pastel_green';
+    return systemScheme === 'dark' ? 'galaxy' : 'mixed_pastel';
   }
-  return preference in THEMES ? preference : 'pastel_green';
+  return preference in THEMES ? preference : 'mixed_pastel';
 }
 
 export function MyAIThemeProvider({

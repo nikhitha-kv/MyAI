@@ -17,10 +17,12 @@ import { THEMES } from '@/theme/tokens';
 import { LanguageCode, ThemePreference } from '@/types';
 
 const THEME_OPTIONS: { id: ThemePreference; label: string; desc: string }[] = [
+  { id: 'mixed_pastel', label: 'Mixed Pastel', desc: 'Lavender, blush & peach' },
+  { id: 'lavender_peach', label: 'Rose & Sunset', desc: 'Rose quartz & lilac' },
   { id: 'pastel_green', label: 'Pastel Green', desc: 'Soft mint & sage' },
+  { id: 'butterfly_garden', label: 'Butterfly Garden', desc: 'Cream & petal rose' },
   { id: 'dark_aqua', label: 'Dark Aqua', desc: 'Deep emerald night' },
-  { id: 'butterfly_garden', label: 'Butterfly Garden', desc: 'Botanical cream' },
-  { id: 'galaxy', label: 'Galaxy', desc: 'Midnight aurora' },
+  { id: 'galaxy', label: 'Cosmic Galaxy', desc: 'Violet aurora & stars' },
   { id: 'system', label: 'System Default', desc: 'Follow phone theme' },
 ];
 
@@ -45,7 +47,7 @@ export default function OnboardingScreen() {
   );
   const [goalWeightKg, setGoalWeightKg] = useState(String(profile?.goalWeightKg ?? 65));
   const [themePref, setThemePref] = useState<ThemePreference>(
-    profile?.themePreference ?? 'pastel_green'
+    profile?.themePreference ?? 'mixed_pastel'
   );
   const [language, setLanguage] = useState<LanguageCode>(profile?.language ?? 'tanglish');
   const [wakeTime, setWakeTime] = useState(profile?.wakeReferenceTime ?? '07:30');
@@ -161,7 +163,7 @@ export default function OnboardingScreen() {
           <View style={styles.themeGrid}>
             {THEME_OPTIONS.map((opt) => {
               const previewPalette =
-                opt.id === 'system' ? THEMES.pastel_green.colors : THEMES[opt.id].colors;
+                opt.id === 'system' ? THEMES.mixed_pastel.colors : THEMES[opt.id].colors;
               const isSelected = themePref === opt.id;
               return (
                 <Pressable
@@ -178,8 +180,8 @@ export default function OnboardingScreen() {
                 >
                   <View style={styles.swatchRow}>
                     <View style={[styles.swatchDot, { backgroundColor: previewPalette.primary }]} />
+                    <View style={[styles.swatchDot, { backgroundColor: previewPalette.secondary }]} />
                     <View style={[styles.swatchDot, { backgroundColor: previewPalette.accent }]} />
-                    <View style={[styles.swatchDot, { backgroundColor: previewPalette.background }]} />
                   </View>
                   <Text style={[styles.themeName, { color: previewPalette.text }]}>
                     {opt.label}

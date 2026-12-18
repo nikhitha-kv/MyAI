@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -27,19 +27,21 @@ export function ScreenContainer({
 }) {
   const { theme } = useMyAITheme();
   const c = theme.colors;
+  const bgGradId = useId().replace(/:/g, '_');
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: c.background }]} edges={['top']}>
-      {/* Full-bleed subtle theme gradient across light and dark modes */}
+      {/* Full-bleed 3-stop theme gradient across light and dark modes */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
           <Defs>
-            <LinearGradient id="screenBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <LinearGradient id={bgGradId} x1="0%" y1="0%" x2="100%" y2="100%">
               <Stop offset="0%" stopColor={theme.decorations.gradientTop} />
+              <Stop offset="50%" stopColor={theme.decorations.gradientMid} />
               <Stop offset="100%" stopColor={theme.decorations.gradientBottom} />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100" height="100" fill="url(#screenBgGrad)" />
+          <Rect x="0" y="0" width="100" height="100" fill={`url(#${bgGradId})`} />
         </Svg>
       </View>
 

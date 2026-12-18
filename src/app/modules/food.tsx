@@ -19,6 +19,7 @@ import { useMyAIStore } from '@/store/useMyAIStore';
 import { useMyAITheme } from '@/theme/ThemeProvider';
 import { FoodItem, MealLog, MealType } from '@/types';
 import { sumMealMacros } from '@/utils/calculations';
+import { estimateNutritionFromFoodName } from '@/utils/foodEstimator';
 
 const MEAL_SLOTS: { key: MealType; label: string }[] = [
   { key: 'breakfast', label: 'Breakfast' },
@@ -70,12 +71,19 @@ export default function FoodTrackerScreen() {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customName, setCustomName] = useState('');
   const [customPortion, setCustomPortion] = useState('1 serving');
-  const [customCal, setCustomCal] = useState('180');
-  const [customCarbs, setCustomCarbs] = useState('25');
-  const [customProtein, setCustomProtein] = useState('5');
-  const [customFat, setCustomFat] = useState('5');
-  const [customFiber, setCustomFiber] = useState('2');
+  const [customHomemade, setCustomHomemade] = useState(true);
+  const [showManualMacroOverride, setShowManualMacroOverride] = useState(false);
+  const [manualCal, setManualCal] = useState('');
+  const [manualCarbs, setManualCarbs] = useState('');
+  const [manualProtein, setManualProtein] = useState('');
+  const [manualFat, setManualFat] = useState('');
+  const [manualFiber, setManualFiber] = useState('');
   const [saveToLib, setSaveToLib] = useState(true);
+
+  const autoEstimated = useMemo(
+    () => estimateNutritionFromFoodName(customName, customPortion, customHomemade),
+    [customName, customPortion, customHomemade]
+  );
 
   const [editingLog, setEditingLog] = useState<MealLog | null>(null);
   const [editQty, setEditQty] = useState('1');
@@ -138,22 +146,49 @@ export default function FoodTrackerScreen() {
 
   const handleSaveCustomFood = async () => {
     if (!customName.trim()) return;
+    const cal =
+      showManualMacroOverride && manualCal.trim()
+        ? Number.parseFloat(manualCal) || autoEstimated.caloriesEst
+        : autoEstimated.caloriesEst;
+    const carbs =
+      showManualMacroOverride && manualCarbs.trim()
+        ? Number.parseFloat(manualCarbs) || autoEstimated.carbsGEst
+        : autoEstimated.carbsGEst;
+    const protein =
+      showManualMacroOverride && manualProtein.trim()
+        ? Number.parseFloat(manualProtein) || autoEstimated.proteinGEst
+        : autoEstimated.proteinGEst;
+    const fat =
+      showManualMacroOverride && manualFat.trim()
+        ? Number.parseFloat(manualFat) || autoEstimated.fatGEst
+        : autoEstimated.fatGEst;
+    const fiber =
+      showManualMacroOverride && manualFiber.trim()
+        ? Number.parseFloat(manualFiber) || autoEstimated.fiberGEst
+        : autoEstimated.fiberGEst;
+
     await logCustomFood({
       foodName: customName,
       mealType: activeMealType,
       portionLabel: customPortion,
       quantity: 1,
-      caloriesEst: Number.parseFloat(customCal) || 0,
-      carbsGEst: Number.parseFloat(customCarbs) || 0,
-      proteinGEst: Number.parseFloat(customProtein) || 0,
-      fatGEst: Number.parseFloat(customFat) || 0,
-      fiberGEst: Number.parseFloat(customFiber) || 0,
-      isHomemade,
+      caloriesEst: cal,
+      carbsGEst: carbs,
+      proteinGEst: protein,
+      fatGEst: fat,
+      fiberGEst: fiber,
+      isHomemade: customHomemade,
       saveToLibrary: saveToLib,
     });
     setCustomModalOpen(false);
     setCustomName('');
-    setBannerMsg('Custom food logged.');
+    setShowManualMacroOverride(false);
+    setManualCal('');
+    setManualCarbs('');
+    setManualProtein('');
+    setManualFat('');
+    setManualFiber('');
+    setBannerMsg(`Added ${customName.trim()} (~${cal} kcal est.).`);
   };
 
   const handleAskFoodQuestion = (q: string) => {
@@ -471,7 +506,7 @@ export default function FoodTrackerScreen() {
         </View>
       </Modal>
 
-      {/* Custom Food Modal */}
+      {/* Custom Food Modal (Auto-Calculated Nutrition) */}
       <Modal
         visible={customModalOpen}
         transparent
@@ -481,61 +516,103 @@ export default function FoodTrackerScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalSheet, { backgroundColor: c.surface, borderColor: c.border }]}>
             <Text style={[styles.modalTitle, { color: c.text }]}>Add Custom Food</Text>
+            <Text style={[styles.foodMeta, { color: c.textSecondary }]}>
+              Just type the food name — calories & macros auto-estimate for you!
+            </Text>
             <ThemedInput
               label="Food Name"
               value={customName}
               onChangeText={setCustomName}
-              placeholder="e.g. Ragi Koozh / Paneer Roll"
+              placeholder="e.g. Paneer Butter Masala, Egg Omelette, Poha"
             />
-            <ThemedInput
-              label="Portion Label"
-              value={customPortion}
-              onChangeText={setCustomPortion}
-            />
-            <View style={styles.twoCol}>
-              <View style={styles.flexOne}>
-                <ThemedInput
-                  label="Est. Calories"
-                  keyboardType="numeric"
-                  value={customCal}
-                  onChangeText={setCustomCal}
+            <View style={styles.chipRow}>
+              {PORTION_PRESETS.map((p) => (
+                <Chip
+                  key={`cust-${p.label}`}
+                  label={p.label}
+                  selected={customPortion === p.label}
+                  onPress={() => setCustomPortion(p.label)}
                 />
-              </View>
-              <View style={styles.flexOne}>
-                <ThemedInput
-                  label="Carbs (g)"
-                  keyboardType="numeric"
-                  value={customCarbs}
-                  onChangeText={setCustomCarbs}
-                />
-              </View>
+              ))}
             </View>
-            <View style={styles.twoCol}>
-              <View style={styles.flexOne}>
-                <ThemedInput
-                  label="Protein (g)"
-                  keyboardType="numeric"
-                  value={customProtein}
-                  onChangeText={setCustomProtein}
-                />
-              </View>
-              <View style={styles.flexOne}>
-                <ThemedInput
-                  label="Fat (g)"
-                  keyboardType="numeric"
-                  value={customFat}
-                  onChangeText={setCustomFat}
-                />
-              </View>
-              <View style={styles.flexOne}>
-                <ThemedInput
-                  label="Fiber (g)"
-                  keyboardType="numeric"
-                  value={customFiber}
-                  onChangeText={setCustomFiber}
-                />
-              </View>
+            <View style={styles.switchRow}>
+              <Text style={[styles.switchLabel, { color: c.text }]}>
+                {customHomemade ? t.common.homemade : t.common.outsideFood}
+              </Text>
+              <Switch value={customHomemade} onValueChange={setCustomHomemade} />
             </View>
+
+            <View style={[styles.autoPreviewBox, { backgroundColor: c.foodSoft, borderColor: c.borderSubtle }]}>
+              <Text style={[styles.autoPreviewTitle, { color: c.food }]}>
+                Auto-Estimated Nutrition ({customPortion})
+              </Text>
+              <Text style={[styles.autoPreviewNums, { color: c.text }]}>
+                ~{autoEstimated.caloriesEst} kcal • C {autoEstimated.carbsGEst}g • P {autoEstimated.proteinGEst}g • F {autoEstimated.fatGEst}g • Fiber {autoEstimated.fiberGEst}g
+              </Text>
+            </View>
+
+            <Pressable onPress={() => setShowManualMacroOverride((prev) => !prev)}>
+              <Text style={[styles.repeatText, { color: c.primary }]}>
+                {showManualMacroOverride
+                  ? 'Hide manual adjustment'
+                  : 'Fine-tune numbers manually (optional)'}
+              </Text>
+            </Pressable>
+
+            {showManualMacroOverride && (
+              <>
+                <View style={styles.twoCol}>
+                  <View style={styles.flexOne}>
+                    <ThemedInput
+                      label="Calories"
+                      keyboardType="numeric"
+                      value={manualCal}
+                      onChangeText={setManualCal}
+                      placeholder={String(autoEstimated.caloriesEst)}
+                    />
+                  </View>
+                  <View style={styles.flexOne}>
+                    <ThemedInput
+                      label="Carbs (g)"
+                      keyboardType="numeric"
+                      value={manualCarbs}
+                      onChangeText={setManualCarbs}
+                      placeholder={String(autoEstimated.carbsGEst)}
+                    />
+                  </View>
+                </View>
+                <View style={styles.twoCol}>
+                  <View style={styles.flexOne}>
+                    <ThemedInput
+                      label="Protein (g)"
+                      keyboardType="numeric"
+                      value={manualProtein}
+                      onChangeText={setManualProtein}
+                      placeholder={String(autoEstimated.proteinGEst)}
+                    />
+                  </View>
+                  <View style={styles.flexOne}>
+                    <ThemedInput
+                      label="Fat (g)"
+                      keyboardType="numeric"
+                      value={manualFat}
+                      onChangeText={setManualFat}
+                      placeholder={String(autoEstimated.fatGEst)}
+                    />
+                  </View>
+                  <View style={styles.flexOne}>
+                    <ThemedInput
+                      label="Fiber (g)"
+                      keyboardType="numeric"
+                      value={manualFiber}
+                      onChangeText={setManualFiber}
+                      placeholder={String(autoEstimated.fiberGEst)}
+                    />
+                  </View>
+                </View>
+              </>
+            )}
+
             <View style={styles.switchRow}>
               <Text style={[styles.switchLabel, { color: c.text }]}>
                 Save to food library for quick reuse
@@ -735,5 +812,19 @@ const styles = StyleSheet.create({
   twoCol: {
     flexDirection: 'row',
     gap: 8,
+  },
+  autoPreviewBox: {
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 4,
+  },
+  autoPreviewTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  autoPreviewNums: {
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

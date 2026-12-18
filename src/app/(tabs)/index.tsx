@@ -1,16 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ButterflyCompanion } from '@/components/brand/ButterflyCompanion';
 import { MyAILogo } from '@/components/brand/MyAILogo';
 import { ProgressRing } from '@/components/charts/SvgCharts';
 import {
-  AmbientFloatingOrbs,
   AnimatedEntrance,
   AnimatedProgressBar,
+  AnimatedWaterWave,
   BouncyPressable,
+  FloatingSparkleField,
   GradientSurface,
 } from '@/components/ui/AnimatedPrimitives';
 import {
@@ -28,11 +29,11 @@ import { calculateWeightProgress, sumMealMacros } from '@/utils/calculations';
 import { formatDisplayDate, formatDisplayTime, getGreetingBucket } from '@/utils/date';
 
 const SECTION_LABELS: Record<DashboardSectionId, string> = {
-  progress: 'Living Companion & Daily Quests',
+  progress: 'Sanctuary Hero & Daily Quests',
   quick_actions: 'Four Quick Actions',
   schedule: "Today's Schedule",
-  food_hydration: 'Food & Hydration Summary',
-  weight_journey: 'Weight Journey',
+  food_hydration: 'Food & Hydration Balance',
+  weight_journey: 'Weight Journey Path',
   habits_movement: 'Habits & Movement',
   insight: 'Personal Insight',
 };
@@ -61,6 +62,7 @@ export default function DashboardScreen() {
   const butterflyPoints = useMyAIStore((s) => s.butterflyPoints);
 
   const logWater = useMyAIStore((s) => s.logWater);
+  const logMovementBreak = useMyAIStore((s) => s.logMovementBreak);
   const toggleTaskItem = useMyAIStore((s) => s.toggleTaskItem);
   const toggleHabit = useMyAIStore((s) => s.toggleHabit);
   const updateProfile = useMyAIStore((s) => s.updateProfile);
@@ -135,31 +137,47 @@ export default function DashboardScreen() {
   const dailyQuests = [
     {
       id: 'q-water',
-      label: profile.language === 'tanglish' ? '500 ml Sip' : '500 ml Water',
+      title: profile.language === 'tanglish' ? 'Sip 500 ml' : 'Hydrate 500 ml',
+      sub: 'Tap to add +250 ml',
       xp: '+10 XP',
       done: todayWaterMl >= 500,
-      route: '/modules/water',
+      icon: 'water' as const,
+      tint: c.water,
+      soft: c.waterSoft,
+      onAction: () => logWater(250),
     },
     {
       id: 'q-meal',
-      label: profile.language === 'tanglish' ? '1 Meal Log' : 'Log a Meal',
+      title: profile.language === 'tanglish' ? 'Log a Meal' : 'Meal Check-in',
+      sub: todayMeals.length > 0 ? `${todayMeals.length} logged` : 'Quick Indian log',
       xp: '+10 XP',
       done: todayMeals.length >= 1,
-      route: '/modules/food',
+      icon: 'restaurant' as const,
+      tint: c.food,
+      soft: c.foodSoft,
+      onAction: () => router.push('/modules/food'),
     },
     {
       id: 'q-move',
-      label: 'Move Break',
+      title: 'Move Break',
+      sub: movementDoneCount > 0 ? 'Done today!' : 'Tap to log 5m break',
       xp: '+10 XP',
       done: movementDoneCount >= 1,
-      route: '/modules/movement',
+      icon: 'walk' as const,
+      tint: c.movement,
+      soft: c.movementSoft,
+      onAction: () => logMovementBreak('done', 5, 'Quick stretch break'),
     },
     {
       id: 'q-habit',
-      label: '1 Habit',
+      title: 'Gentle Habit',
+      sub: `${habitsDoneCount}/${habitsToday.length} checked`,
       xp: '+10 XP',
       done: habitsDoneCount >= 1,
-      route: '/modules/habits',
+      icon: 'sparkles' as const,
+      tint: c.secondary,
+      soft: c.secondarySoft,
+      onAction: () => router.push('/modules/habits'),
     },
   ];
   const questsDone = dailyQuests.filter((q) => q.done).length;
@@ -186,18 +204,24 @@ export default function DashboardScreen() {
     switch (sec.id) {
       case 'progress':
         return (
-          <AnimatedEntrance key={sec.id} index={idx}>
+          <AnimatedEntrance key={sec.id} index={idx} style={styles.heroBundle}>
+            {/* 3-Stop Multi-Color Gradient Sanctuary */}
             <GradientSurface
-              startColor={c.surfaceElevated}
-              endColor={c.primarySoft}
+              startColor={theme.decorations.heroStart}
+              midColor={theme.decorations.heroMid}
+              endColor={theme.decorations.heroEnd}
               borderColor={c.border}
+              borderRadius={28}
             >
-              <AmbientFloatingOrbs />
+              <FloatingSparkleField />
               <View style={styles.heroTopRow}>
                 <View style={styles.heroLeft}>
-                  <Text style={[styles.heroPill, { color: c.primary, backgroundColor: c.surface }]}>
-                    {questsDone}/{dailyQuests.length} Daily Quests • {butterflyPoints} XP
-                  </Text>
+                  <View style={[styles.questBadgePill, { backgroundColor: c.surface }]}>
+                    <Ionicons name="sparkles" size={12} color={c.primary} />
+                    <Text style={[styles.heroPillText, { color: c.primary }]}>
+                      {questsDone}/{dailyQuests.length} Quests • {butterflyPoints} XP
+                    </Text>
+                  </View>
                   <Text style={[styles.heroGreeting, { color: c.text }]}>
                     {personalHeroPrompt}
                   </Text>
@@ -210,8 +234,9 @@ export default function DashboardScreen() {
 
                 <ProgressRing
                   progressPct={dailyRhythmScore}
-                  size={84}
+                  size={86}
                   strokeWidth={9}
+                  color={c.primary}
                   label={`${dailyRhythmScore}%`}
                   sublabel="Rhythm"
                 />
@@ -222,62 +247,69 @@ export default function DashboardScreen() {
                   <ButterflyCompanion
                     stage={butterflyStage}
                     points={butterflyPoints}
-                    size={76}
+                    size={80}
                   />
                 </View>
               )}
+            </GradientSurface>
 
-              {/* Gamified Daily Harmony Quests */}
-              <View style={styles.questGrid}>
-                {dailyQuests.map((q) => (
-                  <BouncyPressable
-                    key={q.id}
-                    onPress={() => router.push(q.route as never)}
-                    style={styles.questItemWrap}
+            {/* Horizontal Swipeable Daily Quests Deck */}
+            <View style={styles.questDeckHeader}>
+              <Text style={[styles.questDeckTitle, { color: c.text }]}>
+                Today&apos;s Harmony Quests
+              </Text>
+              <Text style={[styles.questDeckSub, { color: c.textSecondary }]}>
+                Zero guilt • tap to complete
+              </Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.questDeckScroll}
+            >
+              {dailyQuests.map((q) => (
+                <BouncyPressable key={q.id} onPress={q.onAction}>
+                  <GradientSurface
+                    startColor={c.surface}
+                    midColor={q.soft}
+                    endColor={q.done ? c.primarySoft : q.soft}
+                    borderColor={q.done ? q.tint : c.borderSubtle}
+                    borderRadius={20}
+                    style={styles.questDeckCard}
                   >
-                    <View
-                      style={[
-                        styles.questChip,
-                        {
-                          backgroundColor: q.done ? c.primary : c.surface,
-                          borderColor: q.done ? c.primary : c.borderSubtle,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={q.done ? 'checkmark-circle' : 'sparkles-outline'}
-                        size={14}
-                        color={q.done ? c.primaryText : c.primary}
-                      />
+                    <View style={styles.questDeckTop}>
+                      <View style={[styles.questIconBubble, { backgroundColor: c.surface }]}>
+                        <Ionicons
+                          name={q.done ? 'checkmark-circle' : q.icon}
+                          size={18}
+                          color={q.tint}
+                        />
+                      </View>
                       <Text
                         style={[
-                          styles.questLabel,
-                          { color: q.done ? c.primaryText : c.text },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {q.label}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.questXp,
-                          { color: q.done ? c.primaryText : c.textMuted },
+                          styles.questXpBadge,
+                          {
+                            color: q.done ? c.primaryText : q.tint,
+                            backgroundColor: q.done ? q.tint : c.surface,
+                          },
                         ]}
                       >
-                        {q.done ? 'Done' : q.xp}
+                        {q.done ? 'Done ✓' : q.xp}
                       </Text>
                     </View>
-                  </BouncyPressable>
-                ))}
-              </View>
-            </GradientSurface>
+                    <Text style={[styles.questCardTitle, { color: c.text }]}>{q.title}</Text>
+                    <Text style={[styles.questCardSub, { color: c.textSecondary }]}>{q.sub}</Text>
+                  </GradientSurface>
+                </BouncyPressable>
+              ))}
+            </ScrollView>
           </AnimatedEntrance>
         );
 
       case 'quick_actions':
         return (
           <AnimatedEntrance key={sec.id} index={idx} style={styles.sectionBlock}>
-            <SectionTitle title="Quick Rhythm" subtitle="Tap a card to log in seconds" />
+            <SectionTitle title="Quick Rhythm" subtitle="Tap any tile for instant logging" />
             <View style={styles.quickGrid}>
               <BouncyPressable
                 onPress={() => router.push('/modules/water')}
@@ -285,13 +317,14 @@ export default function DashboardScreen() {
               >
                 <GradientSurface
                   startColor={c.surface}
-                  endColor={c.waterSoft}
+                  midColor={c.waterSoft}
+                  endColor={c.primarySoft}
                   borderColor={c.borderSubtle}
-                  borderRadius={20}
+                  borderRadius={22}
                   style={styles.quickCardInner}
                 >
                   <View style={styles.quickTopRow}>
-                    <View style={[styles.quickIconCircle, { backgroundColor: c.waterSoft }]}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.surface }]}>
                       <Ionicons name="water" size={18} color={c.water} />
                     </View>
                     <Pressable
@@ -310,7 +343,7 @@ export default function DashboardScreen() {
                   <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
                     {todayWaterMl} / {profile.hydrationTargetMl} ml
                   </Text>
-                  <AnimatedProgressBar progressPct={waterPct} color={c.water} height={6} />
+                  <AnimatedWaterWave progressPct={waterPct} height={14} />
                 </GradientSurface>
               </BouncyPressable>
 
@@ -320,13 +353,14 @@ export default function DashboardScreen() {
               >
                 <GradientSurface
                   startColor={c.surface}
-                  endColor={c.medicineSoft}
+                  midColor={c.medicineSoft}
+                  endColor={c.secondarySoft}
                   borderColor={c.borderSubtle}
-                  borderRadius={20}
+                  borderRadius={22}
                   style={styles.quickCardInner}
                 >
                   <View style={styles.quickTopRow}>
-                    <View style={[styles.quickIconCircle, { backgroundColor: c.medicineSoft }]}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.surface }]}>
                       <Ionicons name="medkit" size={18} color={c.medicine} />
                     </View>
                     <Text style={[styles.quickBadge, { color: c.medicine }]}>
@@ -341,7 +375,7 @@ export default function DashboardScreen() {
                       ? `${pendingMeds.length} pending now`
                       : medicinesToday.length > 0
                         ? 'All checked!'
-                        : 'Set slots'}
+                        : 'Set schedule'}
                   </Text>
                   <AnimatedProgressBar
                     progressPct={
@@ -350,7 +384,8 @@ export default function DashboardScreen() {
                         : 0
                     }
                     color={c.medicine}
-                    height={6}
+                    secondaryColor={c.secondary}
+                    height={7}
                   />
                 </GradientSurface>
               </BouncyPressable>
@@ -361,13 +396,14 @@ export default function DashboardScreen() {
               >
                 <GradientSurface
                   startColor={c.surface}
-                  endColor={c.foodSoft}
+                  midColor={c.foodSoft}
+                  endColor={c.accentSoft}
                   borderColor={c.borderSubtle}
-                  borderRadius={20}
+                  borderRadius={22}
                   style={styles.quickCardInner}
                 >
                   <View style={styles.quickTopRow}>
-                    <View style={[styles.quickIconCircle, { backgroundColor: c.foodSoft }]}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.surface }]}>
                       <Ionicons name="restaurant" size={18} color={c.food} />
                     </View>
                     <Text style={[styles.quickBadge, { color: c.food }]}>
@@ -378,7 +414,7 @@ export default function DashboardScreen() {
                   <Text style={[styles.quickMeta, { color: c.textSecondary }]}>
                     {todayMeals.length > 0
                       ? `${todayMeals.length} items • ${macros.proteinGEst}g P`
-                      : 'Quick Indian log'}
+                      : 'Auto-calc Indian log'}
                   </Text>
                 </GradientSurface>
               </BouncyPressable>
@@ -389,13 +425,14 @@ export default function DashboardScreen() {
               >
                 <GradientSurface
                   startColor={c.surface}
-                  endColor={c.primarySoft}
+                  midColor={c.primarySoft}
+                  endColor={c.accentSoft}
                   borderColor={c.borderSubtle}
-                  borderRadius={20}
+                  borderRadius={22}
                   style={styles.quickCardInner}
                 >
                   <View style={styles.quickTopRow}>
-                    <View style={[styles.quickIconCircle, { backgroundColor: c.primarySoft }]}>
+                    <View style={[styles.quickIconCircle, { backgroundColor: c.surface }]}>
                       <Ionicons name="checkbox" size={18} color={c.primary} />
                     </View>
                     <Text style={[styles.quickBadge, { color: c.primary }]}>
@@ -513,12 +550,13 @@ export default function DashboardScreen() {
             <BouncyPressable onPress={() => router.push('/modules/weight')}>
               <GradientSurface
                 startColor={c.surface}
-                endColor={c.secondarySoft}
+                midColor={c.secondarySoft}
+                endColor={c.primarySoft}
                 borderColor={c.borderSubtle}
-                borderRadius={20}
+                borderRadius={22}
               >
                 <SectionTitle
-                  title="Weight Journey"
+                  title="Weight Journey Path"
                   subtitle={
                     weightSummary.inMaintenanceRange
                       ? 'Maintenance mode — calm balance'
@@ -538,9 +576,10 @@ export default function DashboardScreen() {
                   </Text>
                 </View>
                 <AnimatedProgressBar
-                  progressPct={Math.max(4, weightSummary.overallProgressPct)}
+                  progressPct={Math.max(5, weightSummary.overallProgressPct)}
                   color={c.primary}
-                  height={9}
+                  secondaryColor={c.secondary}
+                  height={10}
                 />
               </GradientSurface>
             </BouncyPressable>
@@ -606,9 +645,10 @@ export default function DashboardScreen() {
             <BouncyPressable onPress={() => router.push('/(tabs)/insights')}>
               <GradientSurface
                 startColor={c.surface}
-                endColor={c.accentSoft}
+                midColor={c.accentSoft}
+                endColor={c.secondarySoft}
                 borderColor={c.borderSubtle}
-                borderRadius={20}
+                borderRadius={22}
               >
                 <SectionTitle
                   title="Companion Insight"
@@ -630,7 +670,7 @@ export default function DashboardScreen() {
       {/* Top Personalized Header */}
       <View style={styles.topHeader}>
         <View style={styles.greetingLeft}>
-          <MyAILogo variant="icon" size={44} />
+          <MyAILogo variant="icon" size={46} />
           <View>
             <Text style={[styles.greetingTitle, { color: c.text }]}>
               {greetingWord}, {profile.displayName}
@@ -687,7 +727,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   greetingLeft: {
     flexDirection: 'row',
@@ -710,6 +750,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  heroBundle: {
+    gap: 12,
+  },
   heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -719,19 +762,23 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 6,
   },
-  heroPill: {
+  questBadgePill: {
     alignSelf: 'flex-start',
-    fontSize: 11,
-    fontWeight: '800',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    overflow: 'hidden',
+  },
+  heroPillText: {
+    fontSize: 11,
+    fontWeight: '800',
   },
   heroGreeting: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
-    lineHeight: 22,
+    lineHeight: 23,
   },
   heroSub: {
     fontSize: 12,
@@ -740,32 +787,55 @@ const styles = StyleSheet.create({
   companionEmbedded: {
     marginTop: 14,
   },
-  questGrid: {
+  questDeckHeader: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: 2,
   },
-  questItemWrap: {
-    width: '48.6%',
+  questDeckTitle: {
+    fontSize: 16,
+    fontWeight: '800',
   },
-  questChip: {
+  questDeckSub: {
+    fontSize: 12,
+  },
+  questDeckScroll: {
+    gap: 10,
+    paddingRight: 8,
+  },
+  questDeckCard: {
+    width: 146,
+    padding: 12,
+    gap: 6,
+  },
+  questDeckTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderRadius: 12,
-    borderWidth: 1,
+    justifyContent: 'space-between',
   },
-  questLabel: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
+  questIconBubble: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  questXp: {
+  questXpBadge: {
     fontSize: 10,
     fontWeight: '800',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  questCardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  questCardSub: {
+    fontSize: 11,
   },
   sectionBlock: {
     gap: 10,
@@ -780,8 +850,8 @@ const styles = StyleSheet.create({
   },
   quickCardInner: {
     padding: 14,
-    gap: 6,
-    minHeight: 116,
+    gap: 7,
+    minHeight: 124,
   },
   quickTopRow: {
     flexDirection: 'row',

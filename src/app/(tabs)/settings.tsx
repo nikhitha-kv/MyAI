@@ -25,10 +25,12 @@ import { THEMES } from '@/theme/tokens';
 import { NotificationChannelKey, ThemePreference } from '@/types';
 
 const THEME_PREVIEWS: { id: ThemePreference; title: string }[] = [
+  { id: 'mixed_pastel', title: 'Mixed Pastel' },
+  { id: 'lavender_peach', title: 'Rose & Sunset' },
   { id: 'pastel_green', title: 'Pastel Green' },
-  { id: 'dark_aqua', title: 'Dark Aqua' },
   { id: 'butterfly_garden', title: 'Butterfly Garden' },
-  { id: 'galaxy', title: 'Galaxy' },
+  { id: 'dark_aqua', title: 'Dark Aqua' },
+  { id: 'galaxy', title: 'Cosmic Galaxy' },
   { id: 'system', title: 'System Default' },
 ];
 
@@ -197,7 +199,7 @@ export default function SettingsScreen() {
         <View style={styles.themeGrid}>
           {THEME_PREVIEWS.map((opt) => {
             const palette =
-              opt.id === 'system' ? THEMES.pastel_green.colors : THEMES[opt.id].colors;
+              opt.id === 'system' ? THEMES.mixed_pastel.colors : THEMES[opt.id].colors;
             const selected = profile.themePreference === opt.id;
             return (
               <Pressable
@@ -214,6 +216,7 @@ export default function SettingsScreen() {
               >
                 <View style={styles.dotPair}>
                   <View style={[styles.swatch, { backgroundColor: palette.primary }]} />
+                  <View style={[styles.swatch, { backgroundColor: palette.secondary }]} />
                   <View style={[styles.swatch, { backgroundColor: palette.accent }]} />
                 </View>
                 <Text style={[styles.themeTitle, { color: palette.text }]}>{opt.title}</Text>

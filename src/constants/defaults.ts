@@ -19,7 +19,7 @@ export const DEFAULT_PROFILE_VALUES = {
   secondMilestoneKg: 65,
   goalWeightKg: 65,
   maintenanceMode: false,
-  themePreference: 'pastel_green' as const,
+  themePreference: 'mixed_pastel' as const,
   language: 'tanglish' as const,
   wakeReferenceTime: '07:30',
   sleepTargetTime: '22:30',

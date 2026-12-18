@@ -8,7 +8,7 @@ import {
   scaleFoodNutrition,
   sumMealMacros,
 } from '@/utils/calculations';
-/// <reference types="jest" />
+import { estimateNutritionFromFoodName } from '@/utils/foodEstimator';
 import { MealLog, TaskItem, WeightLog } from '@/types';
 
 describe('Food calculations & portion scaling', () => {
@@ -85,6 +85,17 @@ describe('Food calculations & portion scaling', () => {
       fatGEst: 4,
       fiberGEst: 4.9,
     });
+  });
+
+  it('auto-estimates calories and macros from custom food names without manual entry', () => {
+    const paneerMeal = estimateNutritionFromFoodName('Paneer Butter Masala', '1 cup', false);
+    expect(paneerMeal.caloriesEst).toBeGreaterThan(250);
+    expect(paneerMeal.proteinGEst).toBeGreaterThan(10);
+    expect(paneerMeal.matchedKeywords).toContain('paneer');
+
+    const eggRice = estimateNutritionFromFoodName('Egg Fried Rice', '1 plate', true);
+    expect(eggRice.proteinGEst).toBeGreaterThan(8);
+    expect(eggRice.caloriesEst).toBeGreaterThan(250);
   });
 });
 

@@ -1,4 +1,6 @@
 export type ThemeId =
+  | 'mixed_pastel'
+  | 'lavender_peach'
   | 'pastel_green'
   | 'dark_aqua'
   | 'butterfly_garden'
