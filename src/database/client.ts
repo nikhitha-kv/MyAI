@@ -42,9 +42,13 @@ async function seedInitialData(db: ExpoSQLiteDatabase<typeof schema>): Promise<v
       workEndTime: DEFAULT_PROFILE_VALUES.workEndTime,
       workDays: JSON.stringify(DEFAULT_PROFILE_VALUES.workDays),
       hydrationTargetMl: DEFAULT_PROFILE_VALUES.hydrationTargetMl,
+      hydrationPresetsMl: JSON.stringify(DEFAULT_PROFILE_VALUES.hydrationPresetsMl),
       gamificationEnabled: 1,
+      reducedMotion: 0,
       menstrualTrackingEnabled: 1,
       lockScreenPrivacy: 1,
+      aiCloudEnabled: 0,
+      aiModel: DEFAULT_PROFILE_VALUES.aiModel,
       onboardingCompleted: 0,
       dashboardSections: JSON.stringify(DEFAULT_DASHBOARD_SECTIONS),
       createdAt: now,
@@ -67,11 +71,15 @@ async function seedInitialData(db: ExpoSQLiteDatabase<typeof schema>): Promise<v
     });
   }
 
-  // 3. Starter Indian food library
-  const foodCount = await db.select({ value: count() }).from(schema.foodItems);
-  if ((foodCount[0]?.value ?? 0) === 0) {
+  // 3. Starter Indian food library (insert any new starter foods on upgrade)
+  const existingFoods = await db.select({ name: schema.foodItems.name }).from(schema.foodItems);
+  const existingNames = new Set(existingFoods.map((f) => f.name.toLowerCase()));
+  const missingStarterFoods = STARTER_INDIAN_FOODS.filter(
+    (food) => !existingNames.has(food.name.toLowerCase())
+  );
+  if (missingStarterFoods.length > 0) {
     await db.insert(schema.foodItems).values(
-      STARTER_INDIAN_FOODS.map((food) => ({
+      missingStarterFoods.map((food) => ({
         name: food.name,
         nameTanglish: food.nameTanglish,
         category: food.category,

@@ -1,12 +1,25 @@
 export type ThemeId =
-  | 'mixed_pastel'
-  | 'lavender_peach'
-  | 'pastel_green'
+  | 'pastel_dream'
   | 'dark_aqua'
   | 'butterfly_garden'
   | 'galaxy';
 
-export type ThemePreference = 'system' | ThemeId;
+export type LegacyThemeId =
+  | 'mixed_pastel'
+  | 'lavender_peach'
+  | 'pastel_green';
+
+export type ThemePreference = 'system' | ThemeId | LegacyThemeId;
+
+export type CompanionMood =
+  | 'idle'
+  | 'thinking'
+  | 'talking'
+  | 'happy'
+  | 'encouraging'
+  | 'reminding'
+  | 'sleeping'
+  | 'celebrating';
 
 export type LanguageCode = 'en' | 'tanglish';
 
@@ -23,7 +36,12 @@ export type MedicineTimingLabel =
   | 'bedtime'
   | 'custom';
 
-export type MedicineLogStatus = 'pending' | 'taken' | 'snoozed' | 'skipped';
+export type MedicineLogStatus =
+  | 'pending'
+  | 'taken'
+  | 'snoozed'
+  | 'skipped'
+  | 'missed';
 
 export type FlowLevel = 'none' | 'spotting' | 'light' | 'medium' | 'heavy';
 
@@ -74,9 +92,13 @@ export interface UserProfile {
   workEndTime: string;
   workDays: number[];
   hydrationTargetMl: number;
+  hydrationPresetsMl: number[];
   gamificationEnabled: boolean;
+  reducedMotion: boolean;
   menstrualTrackingEnabled: boolean;
   lockScreenPrivacy: boolean;
+  aiCloudEnabled: boolean;
+  aiModel: string;
   onboardingCompleted: boolean;
   dashboardSections: DashboardSectionConfig[];
   createdAt: string;
@@ -319,4 +341,31 @@ export interface BackupMetadata {
   recordCount: number;
   status: string;
   createdAt: string;
+}
+
+export interface AIConversation {
+  id: number;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AIMessageRecord {
+  id: number;
+  conversationId: number;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  intent: string | null;
+  actionPayload: string | null;
+  actionStatus: 'none' | 'pending_confirmation' | 'confirmed' | 'cancelled' | 'executed';
+  isOffline: boolean;
+  createdAt: string;
+}
+
+export interface AIMemoryItem {
+  id: number;
+  memoryKey: string;
+  memoryValue: string;
+  category: 'preference' | 'routine' | 'goal' | 'note';
+  updatedAt: string;
 }

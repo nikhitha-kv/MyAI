@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 
-import { DEFAULT_DASHBOARD_SECTIONS } from '@/constants/defaults';
+import { DEFAULT_DASHBOARD_SECTIONS, DEFAULT_PROFILE_VALUES } from '@/constants/defaults';
 import { getDb } from '@/database/client';
 import { userProfile } from '@/database/schema';
+import { normalizeThemeId } from '@/theme/tokens';
 import { DashboardSectionConfig, LanguageCode, ThemePreference, UserProfile } from '@/types';
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
@@ -25,7 +26,7 @@ function mapProfileRow(row: typeof userProfile.$inferSelect): UserProfile {
     secondMilestoneKg: row.secondMilestoneKg,
     goalWeightKg: row.goalWeightKg,
     maintenanceMode: row.maintenanceMode === 1,
-    themePreference: row.themePreference as ThemePreference,
+    themePreference: normalizeThemeId(row.themePreference) as ThemePreference,
     language: row.language as LanguageCode,
     wakeReferenceTime: row.wakeReferenceTime,
     sleepTargetTime: row.sleepTargetTime,
@@ -33,9 +34,16 @@ function mapProfileRow(row: typeof userProfile.$inferSelect): UserProfile {
     workEndTime: row.workEndTime,
     workDays: safeJsonParse<number[]>(row.workDays, [1, 2, 3, 4, 5]),
     hydrationTargetMl: row.hydrationTargetMl,
+    hydrationPresetsMl: safeJsonParse<number[]>(
+      row.hydrationPresetsMl,
+      [...DEFAULT_PROFILE_VALUES.hydrationPresetsMl]
+    ),
     gamificationEnabled: row.gamificationEnabled === 1,
+    reducedMotion: row.reducedMotion === 1,
     menstrualTrackingEnabled: row.menstrualTrackingEnabled === 1,
     lockScreenPrivacy: row.lockScreenPrivacy === 1,
+    aiCloudEnabled: row.aiCloudEnabled === 1,
+    aiModel: row.aiModel || DEFAULT_PROFILE_VALUES.aiModel,
     onboardingCompleted: row.onboardingCompleted === 1,
     dashboardSections: safeJsonParse<DashboardSectionConfig[]>(
       row.dashboardSections,
@@ -70,7 +78,7 @@ export async function updateUserProfile(
   if (patch.secondMilestoneKg !== undefined) values.secondMilestoneKg = patch.secondMilestoneKg;
   if (patch.goalWeightKg !== undefined) values.goalWeightKg = patch.goalWeightKg;
   if (patch.maintenanceMode !== undefined) values.maintenanceMode = patch.maintenanceMode ? 1 : 0;
-  if (patch.themePreference !== undefined) values.themePreference = patch.themePreference;
+  if (patch.themePreference !== undefined) values.themePreference = normalizeThemeId(patch.themePreference);
   if (patch.language !== undefined) values.language = patch.language;
   if (patch.wakeReferenceTime !== undefined) values.wakeReferenceTime = patch.wakeReferenceTime;
   if (patch.sleepTargetTime !== undefined) values.sleepTargetTime = patch.sleepTargetTime;
@@ -78,14 +86,26 @@ export async function updateUserProfile(
   if (patch.workEndTime !== undefined) values.workEndTime = patch.workEndTime;
   if (patch.workDays !== undefined) values.workDays = JSON.stringify(patch.workDays);
   if (patch.hydrationTargetMl !== undefined) values.hydrationTargetMl = patch.hydrationTargetMl;
+  if (patch.hydrationPresetsMl !== undefined) {
+    values.hydrationPresetsMl = JSON.stringify(patch.hydrationPresetsMl);
+  }
   if (patch.gamificationEnabled !== undefined) {
     values.gamificationEnabled = patch.gamificationEnabled ? 1 : 0;
+  }
+  if (patch.reducedMotion !== undefined) {
+    values.reducedMotion = patch.reducedMotion ? 1 : 0;
   }
   if (patch.menstrualTrackingEnabled !== undefined) {
     values.menstrualTrackingEnabled = patch.menstrualTrackingEnabled ? 1 : 0;
   }
   if (patch.lockScreenPrivacy !== undefined) {
     values.lockScreenPrivacy = patch.lockScreenPrivacy ? 1 : 0;
+  }
+  if (patch.aiCloudEnabled !== undefined) {
+    values.aiCloudEnabled = patch.aiCloudEnabled ? 1 : 0;
+  }
+  if (patch.aiModel !== undefined) {
+    values.aiModel = patch.aiModel;
   }
   if (patch.onboardingCompleted !== undefined) {
     values.onboardingCompleted = patch.onboardingCompleted ? 1 : 0;

@@ -10,17 +10,21 @@ export const userProfile = sqliteTable('user_profile', {
   secondMilestoneKg: real('second_milestone_kg').notNull().default(65),
   goalWeightKg: real('goal_weight_kg').notNull().default(65),
   maintenanceMode: integer('maintenance_mode').notNull().default(0),
-  themePreference: text('theme_preference').notNull().default('pastel_green'),
-  language: text('language').notNull().default('tanglish'),
+  themePreference: text('theme_preference').notNull().default('pastel_dream'),
+  language: text('language').notNull().default('en'),
   wakeReferenceTime: text('wake_reference_time').notNull().default('07:30'),
   sleepTargetTime: text('sleep_target_time').notNull().default('22:30'),
   workStartTime: text('work_start_time').notNull().default('09:30'),
   workEndTime: text('work_end_time').notNull().default('18:30'),
   workDays: text('work_days').notNull().default('[1,2,3,4,5]'),
   hydrationTargetMl: integer('hydration_target_ml').notNull().default(2500),
+  hydrationPresetsMl: text('hydration_presets_ml').notNull().default('[15,30,50,100,250]'),
   gamificationEnabled: integer('gamification_enabled').notNull().default(1),
+  reducedMotion: integer('reduced_motion').notNull().default(0),
   menstrualTrackingEnabled: integer('menstrual_tracking_enabled').notNull().default(1),
   lockScreenPrivacy: integer('lock_screen_privacy').notNull().default(1),
+  aiCloudEnabled: integer('ai_cloud_enabled').notNull().default(0),
+  aiModel: text('ai_model').notNull().default('qwen/qwen3.8-flash'),
   onboardingCompleted: integer('onboarding_completed').notNull().default(0),
   dashboardSections: text('dashboard_sections').notNull(),
   createdAt: text('created_at').notNull(),
@@ -295,4 +299,37 @@ export const backupMetadata = sqliteTable('backup_metadata', {
   recordCount: integer('record_count').notNull().default(0),
   status: text('status').notNull(),
   createdAt: text('created_at').notNull(),
+});
+
+export const aiConversations = sqliteTable('ai_conversations', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  title: text('title').notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const aiMessages = sqliteTable(
+  'ai_messages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    conversationId: integer('conversation_id')
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    content: text('content').notNull(),
+    intent: text('intent'),
+    actionPayload: text('action_payload'),
+    actionStatus: text('action_status').notNull().default('none'),
+    isOffline: integer('is_offline').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('idx_ai_messages_conv').on(table.conversationId, table.createdAt)]
+);
+
+export const aiMemory = sqliteTable('ai_memory', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  memoryKey: text('memory_key').notNull().unique(),
+  memoryValue: text('memory_value').notNull(),
+  category: text('category').notNull().default('note'),
+  updatedAt: text('updated_at').notNull(),
 });

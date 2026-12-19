@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/material-symbols": "^0.4.57",
     "@expo/ui": "~58.2.0",
     "@expo/vector-icons": "^15.0.2",
     "@hookform/resolvers": "^7.0.22",
+    "@react-native-community/datetimepicker": "9.2.1",
     "@types/jest": "30.0.0",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.4",

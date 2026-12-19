@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { EXAMPLE_MEDICINE_SLOTS } from '@/constants/defaults';
+import { DateTimePickerField } from '@/components/ui/DateTimePickerField';
 import { ModuleHeader } from '@/components/ui/ModuleHeader';
 import {
   Card,
@@ -14,6 +15,10 @@ import {
   ThemedInput,
 } from '@/components/ui/Primitives';
 import { getTranslations } from '@/localization/translations';
+import {
+  getNotificationDiagnosticSnapshot,
+  rescheduleAllNotifications,
+} from '@/notifications/notificationEngine';
 import { useMyAIStore } from '@/store/useMyAIStore';
 import { useMyAITheme } from '@/theme/ThemeProvider';
 import { MedicineTimingLabel } from '@/types';
@@ -49,6 +54,18 @@ export default function MedicineTrackerScreen() {
   const [timingLabel, setTimingLabel] = useState<MedicineTimingLabel>('after_food');
   const [instructions, setInstructions] = useState('');
   const [isFollowup, setIsFollowup] = useState(false);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagSnapshot, setDiagSnapshot] = useState<Awaited<
+    ReturnType<typeof getNotificationDiagnosticSnapshot>
+  > | null>(null);
+
+  useEffect(() => {
+    if (diagOpen) {
+      getNotificationDiagnosticSnapshot()
+        .then(setDiagSnapshot)
+        .catch(() => {});
+    }
+  }, [diagOpen, medicinesToday]);
 
   const t = getTranslations(profile?.language ?? 'tanglish');
 
@@ -252,6 +269,46 @@ export default function MedicineTrackerScreen() {
         </Card>
       )}
 
+      {/* Notification Diagnostics */}
+      <Card>
+        <Pressable
+          onPress={() => setDiagOpen((prev) => !prev)}
+          style={styles.switchRow}
+        >
+          <SectionTitle title="Notification Diagnostics" />
+          <Ionicons
+            name={diagOpen ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={c.textMuted}
+          />
+        </Pressable>
+        {diagOpen && diagSnapshot ? (
+          <View style={styles.listGap}>
+            <Text style={[styles.safetyNote, { color: c.text }]}>
+              Permission: {diagSnapshot.permissions.granted ? 'Granted ✓' : diagSnapshot.permissions.status} • Live scheduled: {diagSnapshot.scheduledCount}
+            </Text>
+            <Text style={[styles.safetyNote, { color: c.textMuted }]}>
+              Android Doze & OEM battery savers can delay background alarms. Taking or skipping a dose cancels only that day&apos;s pending notification.
+            </Text>
+            <PrimaryButton
+              label="Re-sync All Schedules"
+              variant="secondary"
+              onPress={() => {
+                rescheduleAllNotifications()
+                  .then(() => getNotificationDiagnosticSnapshot())
+                  .then(setDiagSnapshot)
+                  .catch(() => {});
+              }}
+            />
+            {diagSnapshot.scheduledItems.slice(0, 6).map((s: { identifier: string; channelKey: string; title: string }) => (
+              <Text key={s.identifier} style={[styles.histLine, { color: c.textSecondary }]}>
+                • [{s.channelKey}] {s.identifier}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </Card>
+
       <Modal
         visible={modalOpen}
         transparent
@@ -275,11 +332,11 @@ export default function MedicineTrackerScreen() {
               onChangeText={setDosageLabel}
               placeholder="e.g. as prescribed"
             />
-            <ThemedInput
-              label="Scheduled Time (24h HH:mm)"
+            <DateTimePickerField
+              label="Scheduled Time"
+              mode="time"
               value={scheduleTime}
-              onChangeText={setScheduleTime}
-              placeholder="09:10"
+              onChange={setScheduleTime}
             />
             <View style={styles.chipRow}>
               {TIMING_OPTIONS.map((opt) => (

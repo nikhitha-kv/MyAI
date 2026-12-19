@@ -4,9 +4,15 @@ import { Platform } from 'react-native';
 
 import { getAllHabits } from '@/database/repositories/habitRepository';
 import { getHydrationTotalForDate } from '@/database/repositories/hydrationRepository';
-import { getMedicinesWithStatusForDate } from '@/database/repositories/medicineRepository';
+import {
+  getAllMedicines,
+  getMedicinesWithStatusForDate,
+  isMedicineScheduledForDate,
+  markPastUnactedMedicinesMissed,
+} from '@/database/repositories/medicineRepository';
 import {
   getAllNotificationPreferences,
+  getRecentNotificationHistory,
   logNotificationEvent,
 } from '@/database/repositories/notificationRepository';
 import { getUserProfile } from '@/database/repositories/profileRepository';
@@ -328,6 +334,41 @@ async function scheduleManagedNotification(params: {
   });
 }
 
+export async function cancelMedicineDoseNotifications(
+  medicineId: number,
+  dateKey: string = toDateKey()
+): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const idsToCancel = [
+    `myai-med-${medicineId}-${dateKey}`,
+    `myai-med-snooze-${medicineId}-${dateKey}`,
+    `myai-med-${medicineId}`,
+  ];
+  for (const id of idsToCancel) {
+    await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+  }
+}
+
+export async function getNotificationDiagnosticSnapshot() {
+  const [perms, history, scheduled] = await Promise.all([
+    getNotificationPermissionStatus(),
+    getRecentNotificationHistory(30),
+    Platform.OS === 'web'
+      ? Promise.resolve([])
+      : Notifications.getAllScheduledNotificationsAsync().catch(() => []),
+  ]);
+  return {
+    permissions: perms,
+    scheduledCount: scheduled.length,
+    scheduledItems: scheduled.map((s: Notifications.NotificationRequest) => ({
+      identifier: s.identifier,
+      title: s.content?.title ?? 'Notification',
+      channelKey: String((s.content?.data as Record<string, unknown> | undefined)?.channelKey ?? 'unknown'),
+    })),
+    history,
+  };
+}
+
 export async function rescheduleAllNotifications(): Promise<{
   scheduledCount: number;
   skippedReason?: string;
@@ -342,17 +383,20 @@ export async function rescheduleAllNotifications(): Promise<{
   }
 
   await setupAndroidNotificationChannelsAndCategories();
+  await markPastUnactedMedicinesMissed().catch(() => 0);
   await Notifications.cancelAllScheduledNotificationsAsync();
 
-  const [profile, prefs, wakeConfig, todayMeds, habits, tasks, todayWaterMl] =
+  const todayKey = toDateKey();
+  const [profile, prefs, wakeConfig, allMeds, todayMeds, habits, tasks, todayWaterMl] =
     await Promise.all([
       getUserProfile(),
       getAllNotificationPreferences(),
       getWakeCheckinConfig(),
-      getMedicinesWithStatusForDate(toDateKey()),
+      getAllMedicines(),
+      getMedicinesWithStatusForDate(todayKey),
       getAllHabits(),
       getAllTasks(),
-      getHydrationTotalForDate(toDateKey()),
+      getHydrationTotalForDate(todayKey),
     ]);
 
   const lang: LanguageCode = profile.language;
@@ -361,34 +405,52 @@ export async function rescheduleAllNotifications(): Promise<{
   const prefMap = new Map<NotificationChannelKey, NotificationPreference>(
     prefs.map((p) => [p.channelKey, p])
   );
+  const todayMedStatusMap = new Map(todayMeds.map((m) => [m.id, m.effectiveStatus]));
 
   let scheduledCount = 0;
 
-  // 1. Medicine reminders (only schedule pending/snoozed medicines, privacy-aware)
+  // 1. Medicine reminders (7-day per-occurrence scheduling; never recreates taken/skipped doses)
   const medPref = prefMap.get('medicine');
   if (medPref && !isChannelPaused(medPref)) {
-    for (const med of todayMeds) {
-      const { hour, minute } = parseTimeHHmm(med.scheduleTime);
-      const body = profile.lockScreenPrivacy
-        ? `${t.prompts.medicineCheck} Tap Taken, Snooze, or Skip when ready.`
-        : `${t.prompts.medicineCheck} (${med.name}${med.dosageLabel ? ` • ${med.dosageLabel}` : ''})`;
+    const nowMs = Date.now();
+    for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+      const targetDayDate = new Date(nowMs + dayOffset * 86_400_000);
+      const dayKey = toDateKey(targetDayDate);
+      const [yr, mo, dy] = dayKey.split('-').map(Number);
 
-      await scheduleManagedNotification({
-        identifier: `myai-med-${med.id}`,
-        channelKey: 'medicine',
-        title: '💊 Gentle Medicine Check-in',
-        body,
-        categoryIdentifier: NOTIFICATION_CATEGORIES.MEDICINE,
-        data: { medicineId: med.id },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DAILY,
-          channelId: NOTIFICATION_CHANNELS.medicine.id,
-          hour,
-          minute,
-          delivery: 'alarmClock',
-        },
-      });
-      scheduledCount += 1;
+      for (const med of allMeds) {
+        if (!isMedicineScheduledForDate(med, dayKey)) continue;
+        if (dayOffset === 0) {
+          const status = todayMedStatusMap.get(med.id) ?? 'pending';
+          if (status === 'taken' || status === 'skipped') {
+            continue;
+          }
+        }
+
+        const { hour, minute } = parseTimeHHmm(med.scheduleTime);
+        const fireAt = new Date(yr, (mo ?? 1) - 1, dy ?? 1, hour, minute, 0);
+        if (fireAt.getTime() <= nowMs + 10_000) continue;
+
+        const body = profile.lockScreenPrivacy
+          ? 'Your medicine reminder is here. Tap Taken, Snooze, or Skip when ready.'
+          : `Time for ${med.name}${med.dosageLabel ? ` (${med.dosageLabel})` : ''}. Have you taken it?`;
+
+        await scheduleManagedNotification({
+          identifier: `myai-med-${med.id}-${dayKey}`,
+          channelKey: 'medicine',
+          title: '💊 Gentle Medicine Check-in',
+          body,
+          categoryIdentifier: NOTIFICATION_CATEGORIES.MEDICINE,
+          data: { medicineId: med.id, dateKey: dayKey },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            channelId: NOTIFICATION_CHANNELS.medicine.id,
+            date: fireAt,
+            delivery: 'alarmClock',
+          },
+        });
+        scheduledCount += 1;
+      }
     }
   }
 
@@ -457,18 +519,19 @@ export async function rescheduleAllNotifications(): Promise<{
     }
   }
 
-  // 4. Movement reminders (anti-nag: max 4 gentle pauses/day across active workdays)
+  // 4. Movement reminders (strictly inside configured working hours & workdays)
   const movePref = prefMap.get('movement');
   if (movePref && !isChannelPaused(movePref)) {
+    const workDays = profile.workDays.length > 0 ? profile.workDays : movePref.activeDays;
     const slots = computeIntervalSlotsForDay({
-      startTime: movePref.startTime,
-      endTime: movePref.endTime,
-      intervalMinutes: Math.max(60, movePref.intervalMinutes ?? 90),
+      startTime: profile.workStartTime || movePref.startTime,
+      endTime: profile.workEndTime || movePref.endTime,
+      intervalMinutes: Math.max(60, movePref.intervalMinutes ?? 75),
       quietStart: movePref.quietStart,
       quietEnd: movePref.quietEnd,
       maxSlots: 4,
     });
-    for (const jsDay of movePref.activeDays) {
+    for (const jsDay of workDays) {
       for (let i = 0; i < slots.length; i++) {
         const msg = buildWarmMovementMessage(i, name, lang);
         await scheduleManagedNotification({
@@ -574,8 +637,19 @@ export async function scheduleSnoozeNotification(params: {
 }): Promise<void> {
   if (Platform.OS === 'web') return;
   const triggerDate = new Date(Date.now() + params.delayMinutes * 60_000);
+  const medId = params.data?.medicineId;
+  const dateKey = String(params.data?.dateKey ?? toDateKey());
+  const identifier =
+    params.channelKey === 'medicine' && typeof medId === 'number'
+      ? `myai-med-snooze-${medId}-${dateKey}`
+      : `myai-snooze-${params.channelKey}-${Date.now()}`;
+
+  if (params.channelKey === 'medicine' && typeof medId === 'number') {
+    await cancelMedicineDoseNotifications(medId, dateKey);
+  }
+
   await scheduleManagedNotification({
-    identifier: `myai-snooze-${params.channelKey}-${Date.now()}`,
+    identifier,
     channelKey: params.channelKey,
     title: params.title,
     body: params.body,
@@ -585,6 +659,7 @@ export async function scheduleSnoozeNotification(params: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       channelId: NOTIFICATION_CHANNELS[params.channelKey].id,
       date: triggerDate,
+      delivery: params.channelKey === 'medicine' ? 'alarmClock' : 'bestEffort',
     },
   });
 }
@@ -596,9 +671,9 @@ export async function sendTestNotification(): Promise<void> {
     content: {
       title: '🦋 MyAI • Gentle Check-in',
       subtitle: 'Your Rhythm Companion',
-      body: 'Konjam water kudichacha? Tap +250 ml right here or "Quiet today" anytime.',
+      body: 'Hey! 💧 Time for a little sip of water — tap +250 ml right here or "Quiet today" anytime.',
       categoryIdentifier: NOTIFICATION_CATEGORIES.HYDRATION,
-      color: '#4E9A6E',
+      color: '#4E9E82',
       sound: true,
     },
     trigger: {

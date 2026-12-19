@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { MyAILogo } from '@/components/brand/MyAILogo';
@@ -19,18 +19,20 @@ import {
   requestNotificationPermission,
   sendTestNotification,
 } from '@/notifications/notificationEngine';
+import {
+  hasOpenRouterKey,
+  saveOpenRouterKey,
+} from '@/services/ai/modelConfig';
 import { useMyAIStore } from '@/store/useMyAIStore';
-import { useMyAITheme } from '@/theme/ThemeProvider';
+import { useMyAITheme, resolveThemeId } from '@/theme/ThemeProvider';
 import { THEMES } from '@/theme/tokens';
 import { NotificationChannelKey, ThemePreference } from '@/types';
 
 const THEME_PREVIEWS: { id: ThemePreference; title: string }[] = [
-  { id: 'mixed_pastel', title: 'Mixed Pastel' },
-  { id: 'lavender_peach', title: 'Rose & Sunset' },
-  { id: 'pastel_green', title: 'Pastel Green' },
+  { id: 'pastel_dream', title: 'Pastel Dream' },
   { id: 'butterfly_garden', title: 'Butterfly Garden' },
   { id: 'dark_aqua', title: 'Dark Aqua' },
-  { id: 'galaxy', title: 'Cosmic Galaxy' },
+  { id: 'galaxy', title: 'Galaxy' },
   { id: 'system', title: 'System Default' },
 ];
 
@@ -43,6 +45,91 @@ const CHANNEL_LABELS: Record<NotificationChannelKey, string> = {
   tasks: 'Task Reminders',
   evening: 'Evening Reflection',
 };
+
+// ─── AI Companion Settings sub-component ─────────────────────────────────────
+
+function AICompanionSettings({ onStatusChange }: { onStatusChange: (msg: string) => void }) {
+  const { theme } = useMyAITheme();
+  const c = theme.colors;
+  const [connected, setConnected] = useState(false);
+  const [pendingKey, setPendingKey] = useState('');
+  const [showInput, setShowInput] = useState(false);
+
+  useEffect(() => {
+    hasOpenRouterKey().then(setConnected).catch(() => {});
+  }, []);
+
+  const handleSave = async () => {
+    if (!pendingKey.trim().startsWith('sk-or-')) {
+      onStatusChange('Invalid key — OpenRouter keys start with sk-or-');
+      return;
+    }
+    await saveOpenRouterKey(pendingKey.trim());
+    setConnected(true);
+    setShowInput(false);
+    setPendingKey('');
+    onStatusChange('AI connected. Key stored securely on this device only.');
+  };
+
+  const handleDisconnect = async () => {
+    await saveOpenRouterKey('');
+    setConnected(false);
+    onStatusChange('AI disconnected. All features remain available offline.');
+  };
+
+  return (
+    <Card>
+      <SectionTitle
+        title="AI Companion"
+        subtitle="Optional OpenRouter connection for smarter responses"
+      />
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{
+            width: 10, height: 10, borderRadius: 5,
+            backgroundColor: connected ? c.success : c.textMuted,
+          }} />
+          <Text style={{ flex: 1, fontSize: 14, color: c.text }}>
+            {connected ? 'AI is connected via OpenRouter' : 'Offline mode — deterministic insights only'}
+          </Text>
+        </View>
+        <Text style={{ fontSize: 12, color: c.textSecondary, lineHeight: 17 }}>
+          Your key is stored only on this device using encrypted secure storage. It is never bundled in the app or sent anywhere except directly to OpenRouter when you chat.
+        </Text>
+        {!connected && (
+          <Pressable
+            onPress={() => setShowInput(!showInput)}
+            style={{ padding: 12, backgroundColor: c.primarySoft, borderRadius: 12, alignItems: 'center' }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '700', color: c.primary }}>
+              {showInput ? 'Cancel' : 'Connect OpenRouter API Key'}
+            </Text>
+          </Pressable>
+        )}
+        {showInput && !connected && (
+          <View style={{ gap: 8 }}>
+            <ThemedInput
+              label="OpenRouter API Key"
+              hint="Starts with sk-or-"
+              value={pendingKey}
+              onChangeText={setPendingKey}
+              secureTextEntry
+            />
+            <PrimaryButton label="Save Key & Connect" onPress={handleSave} />
+          </View>
+        )}
+        {connected && (
+          <Pressable
+            onPress={handleDisconnect}
+            style={{ padding: 10, alignItems: 'center' }}
+          >
+            <Text style={{ fontSize: 13, color: c.danger }}>Disconnect & remove key</Text>
+          </Pressable>
+        )}
+      </View>
+    </Card>
+  );
+}
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -198,8 +285,7 @@ export default function SettingsScreen() {
         <SectionTitle title="Visual Theme" subtitle="Consistent across every screen & chart" />
         <View style={styles.themeGrid}>
           {THEME_PREVIEWS.map((opt) => {
-            const palette =
-              opt.id === 'system' ? THEMES.mixed_pastel.colors : THEMES[opt.id].colors;
+            const palette = THEMES[resolveThemeId(opt.id, 'light')].colors;
             const selected = profile.themePreference === opt.id;
             return (
               <Pressable
@@ -243,7 +329,10 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
-      {/* 4. Quick Module Preferences */}
+      {/* 4. AI Companion Settings */}
+      <AICompanionSettings onStatusChange={setStatusFeedback} />
+
+      {/* 5. Quick Module Preferences */}
       <Card>
         <SectionTitle title="Module Shortcuts" subtitle="Configure specialized schedules & goals" />
         <View style={styles.shortcutList}>

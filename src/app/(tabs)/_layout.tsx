@@ -10,7 +10,7 @@ import { useMyAITheme } from '@/theme/ThemeProvider';
 export default function TabsLayout() {
   const { theme } = useMyAITheme();
   const c = theme.colors;
-  const language = useMyAIStore((s) => s.profile?.language ?? 'tanglish');
+  const language = useMyAIStore((s) => s.profile?.language ?? 'en');
   const t = getTranslations(language);
 
   return (
@@ -21,15 +21,15 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: c.tabInactive,
         tabBarStyle: {
           position: 'absolute',
-          left: 14,
-          right: 14,
+          left: 16,
+          right: 16,
           bottom: Platform.OS === 'android' ? 12 : 20,
           backgroundColor: c.tabBar,
           borderTopWidth: 1,
           borderWidth: 1,
           borderColor: c.border,
-          borderRadius: 26,
-          height: 64,
+          borderRadius: 28,
+          height: 66,
           paddingBottom: 8,
           paddingTop: 8,
           shadowColor: c.shadow,
@@ -54,41 +54,38 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="track"
+        name="chat"
         options={{
-          title: t.tabs.track,
+          title: t.tabs.chat,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="apps" size={size} color={String(color)} />
+            <Ionicons name="chatbubble-ellipses" size={size} color={String(color)} />
           ),
         }}
       />
       <Tabs.Screen
-        name="insights"
+        name="myday"
         options={{
-          title: t.tabs.insights,
+          title: t.tabs.myday,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="sparkles" size={size} color={String(color)} />
           ),
         }}
       />
       <Tabs.Screen
-        name="calendar"
+        name="profile"
         options={{
-          title: t.tabs.calendar,
+          title: t.tabs.profile,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="calendar" size={size} color={String(color)} />
+            <Ionicons name="person-circle" size={size} color={String(color)} />
           ),
         }}
       />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: t.tabs.settings,
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings" size={size} color={String(color)} />
-          ),
-        }}
-      />
+
+      {/* Hidden legacy/secondary routes preserved for deep links */}
+      <Tabs.Screen name="track" options={{ href: null }} />
+      <Tabs.Screen name="insights" options={{ href: null }} />
+      <Tabs.Screen name="calendar" options={{ href: null }} />
+      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
 }

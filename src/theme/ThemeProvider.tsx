@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { AppTheme, THEMES } from '@/theme/tokens';
+import { AppTheme, normalizeThemeId, THEMES } from '@/theme/tokens';
 import { ThemeId, ThemePreference } from '@/types';
 
 interface ThemeContextValue {
@@ -11,19 +11,20 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: THEMES.mixed_pastel,
-  preference: 'mixed_pastel',
-  resolvedThemeId: 'mixed_pastel',
+  theme: THEMES.pastel_dream,
+  preference: 'pastel_dream',
+  resolvedThemeId: 'pastel_dream',
 });
 
 export function resolveThemeId(
-  preference: ThemePreference,
+  preference: ThemePreference | string | null | undefined,
   systemScheme: 'light' | 'dark' | null | undefined
 ): ThemeId {
-  if (preference === 'system') {
-    return systemScheme === 'dark' ? 'galaxy' : 'mixed_pastel';
+  const normalized = normalizeThemeId(preference);
+  if (normalized === 'system') {
+    return systemScheme === 'dark' ? 'galaxy' : 'pastel_dream';
   }
-  return preference in THEMES ? preference : 'mixed_pastel';
+  return normalized in THEMES ? (normalized as ThemeId) : 'pastel_dream';
 }
 
 export function MyAIThemeProvider({
@@ -38,7 +39,7 @@ export function MyAIThemeProvider({
     const resolvedThemeId = resolveThemeId(preference, systemScheme);
     return {
       theme: THEMES[resolvedThemeId],
-      preference,
+      preference: normalizeThemeId(preference),
       resolvedThemeId,
     };
   }, [preference, systemScheme]);

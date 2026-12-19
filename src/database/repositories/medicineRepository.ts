@@ -163,7 +163,7 @@ export async function deleteMedicine(id: number): Promise<void> {
 export async function recordMedicineAction(input: {
   medicineId: number;
   dateKey?: string;
-  action: 'taken' | 'snoozed' | 'skipped' | 'pending';
+  action: MedicineLogStatus;
   snoozeMinutes?: number;
   notes?: string | null;
 }): Promise<MedicineLog> {
@@ -219,6 +219,44 @@ export async function recordMedicineAction(input: {
     })
     .returning();
   return mapMedicineLog(inserted);
+}
+
+export async function markPastUnactedMedicinesMissed(
+  todayKey: string = toDateKey()
+): Promise<number> {
+  const db = await getDb();
+  const yesterday = new Date(parseDateKey(todayKey).getTime() - 86_400_000);
+  const yesterdayKey = toDateKey(yesterday);
+  const allMeds = await getAllMedicines();
+  const scheduledYesterday = allMeds.filter((m) => isMedicineScheduledForDate(m, yesterdayKey));
+  if (scheduledYesterday.length === 0) return 0;
+
+  const existingLogs = await db
+    .select()
+    .from(medicineLogs)
+    .where(eq(medicineLogs.dateKey, yesterdayKey));
+  const loggedMap = new Map(existingLogs.map((l) => [l.medicineId, l]));
+
+  let markedCount = 0;
+  for (const med of scheduledYesterday) {
+    const existing = loggedMap.get(med.id);
+    if (!existing) {
+      await recordMedicineAction({
+        medicineId: med.id,
+        dateKey: yesterdayKey,
+        action: 'missed',
+      });
+      markedCount += 1;
+    } else if (existing.status === 'pending' || existing.status === 'snoozed') {
+      await recordMedicineAction({
+        medicineId: med.id,
+        dateKey: yesterdayKey,
+        action: 'missed',
+      });
+      markedCount += 1;
+    }
+  }
+  return markedCount;
 }
 
 export async function getMedicineHistory(limitCount: number = 60): Promise<

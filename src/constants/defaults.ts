@@ -19,17 +19,21 @@ export const DEFAULT_PROFILE_VALUES = {
   secondMilestoneKg: 65,
   goalWeightKg: 65,
   maintenanceMode: false,
-  themePreference: 'mixed_pastel' as const,
-  language: 'tanglish' as const,
+  themePreference: 'pastel_dream' as const,
+  language: 'en' as const,
   wakeReferenceTime: '07:30',
   sleepTargetTime: '22:30',
   workStartTime: '09:30',
   workEndTime: '18:30',
   workDays: [1, 2, 3, 4, 5],
   hydrationTargetMl: 2500,
+  hydrationPresetsMl: [15, 30, 50, 100, 250],
   gamificationEnabled: true,
+  reducedMotion: false,
   menstrualTrackingEnabled: true,
   lockScreenPrivacy: true,
+  aiCloudEnabled: false,
+  aiModel: 'qwen/qwen3.8-flash',
   onboardingCompleted: false,
 };
 
@@ -42,7 +46,16 @@ export const PORTION_PRESETS = [
   { label: '1 serving', multiplier: 1 },
 ] as const;
 
-export const WATER_PRESETS_ML = [150, 250, 500] as const;
+export const WATER_PRESETS_ML = [15, 30, 50, 100, 250] as const;
+
+export const WATER_PRESET_LABELS: Record<number, string> = {
+  15: 'One sip',
+  30: 'Small sip',
+  50: 'Few sips',
+  100: 'Half glass',
+  250: 'One glass',
+  500: 'Two glasses',
+};
 
 export const DEFAULT_HABITS_SEED = [
   {

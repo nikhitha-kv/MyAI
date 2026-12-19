@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -12,14 +13,17 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { useMyAIStore } from '@/store/useMyAIStore';
 import { useMyAITheme } from '@/theme/ThemeProvider';
-import { ButterflyStage } from '@/types';
+import { ButterflyStage, CompanionMood } from '@/types';
 
 interface ButterflyCompanionProps {
   stage: ButterflyStage;
   points?: number;
   size?: number;
   compact?: boolean;
+  mood?: CompanionMood;
+  reducedMotion?: boolean;
 }
 
 const STAGE_META: Record<
@@ -56,95 +60,264 @@ const STAGE_META: Record<
   },
 };
 
+const CHEER_MESSAGES: Record<CompanionMood, string[]> = {
+  idle: [
+    "I'm right here with you.",
+    'One calm step at a time.',
+    'Ready whenever you are.',
+  ],
+  thinking: ['Putting your day together...', 'Checking your rhythm...'],
+  talking: ['Always happy to help!', 'Listening closely.'],
+  happy: ['You are doing wonderfully!', 'Love this steady rhythm!'],
+  encouraging: ['No rush at all — small steps count.', 'Be gentle with yourself today.'],
+  reminding: ['A tiny check-in for you.', 'Just a soft nudge!'],
+  sleeping: ['Resting peacefully...', 'Wishing you a calm night.'],
+  celebrating: ['Yay! Look at you shine!', 'Celebration wings activated!'],
+};
+
 export function ButterflyCompanion({
   stage,
   points = 0,
   size = 92,
   compact = false,
+  mood = 'idle',
+  reducedMotion: reducedMotionProp,
 }: ButterflyCompanionProps) {
   const { theme } = useMyAITheme();
   const c = theme.colors;
+  const storeReducedMotion = useMyAIStore((s) => s.profile?.reducedMotion ?? false);
+  const reducedMotion = reducedMotionProp ?? storeReducedMotion;
   const [cheerText, setCheerText] = useState<string | null>(null);
 
   const floatY = useSharedValue(0);
   const wingFlap = useSharedValue(1);
   const tapBurst = useSharedValue(1);
   const auraScale = useSharedValue(1);
+  const tiltDeg = useSharedValue(0);
 
   useEffect(() => {
-    floatY.value = withRepeat(
-      withSequence(
-        withTiming(-5, { duration: 1800, easing: Easing.inOut(Easing.ease) }),
-        withTiming(3, { duration: 1800, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      true
-    );
-    wingFlap.value = withRepeat(
-      withSequence(
-        withTiming(0.84, { duration: 750, easing: Easing.inOut(Easing.ease) }),
-        withTiming(1.03, { duration: 750, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      true
-    );
-    auraScale.value = withRepeat(
-      withSequence(
-        withTiming(1.08, { duration: 2200, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.95, { duration: 2200, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      true
-    );
-  }, [floatY, wingFlap, auraScale]);
+    if (reducedMotion) {
+      cancelAnimation(floatY);
+      cancelAnimation(wingFlap);
+      cancelAnimation(auraScale);
+      cancelAnimation(tiltDeg);
+      floatY.set(0);
+      wingFlap.set(1);
+      auraScale.set(1);
+      tiltDeg.set(0);
+      return;
+    }
 
-  const bodyAnimStyle = useAnimatedStyle(() => ({
+    if (mood === 'sleeping') {
+      floatY.set(
+        withRepeat(
+          withSequence(
+            withTiming(-2, { duration: 2600, easing: Easing.inOut(Easing.ease) }),
+            withTiming(2, { duration: 2600, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      wingFlap.set(
+        withRepeat(
+          withSequence(
+            withTiming(0.92, { duration: 2000, easing: Easing.inOut(Easing.ease) }),
+            withTiming(0.99, { duration: 2000, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      tiltDeg.set(withTiming(-4, { duration: 800 }));
+    } else if (mood === 'thinking') {
+      floatY.set(
+        withRepeat(
+          withSequence(
+            withTiming(-4, { duration: 1100, easing: Easing.inOut(Easing.ease) }),
+            withTiming(2, { duration: 1100, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      wingFlap.set(
+        withRepeat(
+          withSequence(
+            withTiming(0.88, { duration: 500, easing: Easing.inOut(Easing.ease) }),
+            withTiming(1.02, { duration: 500, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      tiltDeg.set(
+        withRepeat(
+          withSequence(
+            withTiming(-5, { duration: 900, easing: Easing.inOut(Easing.ease) }),
+            withTiming(5, { duration: 900, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+    } else if (mood === 'celebrating' || mood === 'happy') {
+      floatY.set(
+        withRepeat(
+          withSequence(
+            withTiming(-8, { duration: 700, easing: Easing.inOut(Easing.ease) }),
+            withTiming(2, { duration: 700, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      wingFlap.set(
+        withRepeat(
+          withSequence(
+            withTiming(0.76, { duration: 360, easing: Easing.inOut(Easing.ease) }),
+            withTiming(1.07, { duration: 360, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      tiltDeg.set(
+        withRepeat(
+          withSequence(
+            withTiming(-4, { duration: 500, easing: Easing.inOut(Easing.ease) }),
+            withTiming(4, { duration: 500, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+    } else if (mood === 'talking' || mood === 'reminding') {
+      floatY.set(
+        withRepeat(
+          withSequence(
+            withTiming(-6, { duration: 950, easing: Easing.inOut(Easing.ease) }),
+            withTiming(2, { duration: 950, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      wingFlap.set(
+        withRepeat(
+          withSequence(
+            withTiming(0.8, { duration: 480, easing: Easing.inOut(Easing.ease) }),
+            withTiming(1.05, { duration: 480, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      tiltDeg.set(withTiming(mood === 'reminding' ? 3 : 0, { duration: 400 }));
+    } else {
+      // idle & encouraging
+      floatY.set(
+        withRepeat(
+          withSequence(
+            withTiming(-5, { duration: 1800, easing: Easing.inOut(Easing.ease) }),
+            withTiming(3, { duration: 1800, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      wingFlap.set(
+        withRepeat(
+          withSequence(
+            withTiming(0.84, { duration: 750, easing: Easing.inOut(Easing.ease) }),
+            withTiming(1.03, { duration: 750, easing: Easing.inOut(Easing.ease) })
+          ),
+          -1,
+          true
+        )
+      );
+      tiltDeg.set(withTiming(0, { duration: 400 }));
+    }
+
+    auraScale.set(
+      withRepeat(
+        withSequence(
+          withTiming(mood === 'celebrating' ? 1.16 : 1.08, {
+            duration: mood === 'thinking' ? 1100 : 2200,
+            easing: Easing.inOut(Easing.ease),
+          }),
+          withTiming(0.95, {
+            duration: mood === 'thinking' ? 1100 : 2200,
+            easing: Easing.inOut(Easing.ease),
+          })
+        ),
+        -1,
+        true
+      )
+    );
+  }, [mood, reducedMotion, floatY, wingFlap, auraScale, tiltDeg]);
+
+  const containerStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateY: floatY.value },
-      { scale: tapBurst.value },
-      { scaleX: wingFlap.value },
+      { translateY: floatY.get() },
+      { scale: tapBurst.get() },
+      { rotate: `${tiltDeg.get()}deg` },
     ],
   }));
 
-  const auraAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: auraScale.value }],
+  const wingStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: wingFlap.get() }],
   }));
 
-  const handleInteractiveFlutter = () => {
+  const auraStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: auraScale.get() }],
+  }));
+
+  const handlePress = () => {
     if (Platform.OS !== 'web') {
-      Haptics.selectionAsync().catch(() => {});
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
-    tapBurst.set(
-      withSequence(
-        withSpring(1.18, { damping: 6, stiffness: 220 }),
-        withSpring(1, { damping: 10, stiffness: 180 })
-      )
-    );
-    if (!compact) {
-      const cheers = [
-        'One calm step at a time!',
-        'Unnoda rhythm super-aa pogudhu!',
-        'Take a gentle breath & smile.',
-      ];
-      setCheerText(cheers[Math.floor(Math.random() * cheers.length)]);
+    if (!reducedMotion) {
+      tapBurst.set(
+        withSequence(
+          withSpring(1.16, { damping: 8, stiffness: 260 }),
+          withSpring(1, { damping: 12, stiffness: 180 })
+        )
+      );
     }
+    const pool = CHEER_MESSAGES[mood] ?? CHEER_MESSAGES.idle;
+    const picked = pool[Math.floor(Math.random() * pool.length)] ?? pool[0]!;
+    setCheerText(picked);
+    setTimeout(() => setCheerText(null), 2600);
   };
 
-  const upperWingA =
-    stage === 'flourishing'
-      ? c.accent
-      : stage === 'blooming'
-        ? c.primary
-        : c.secondary;
-  const upperWingB = stage === 'initial' ? c.secondary : c.primary;
-  const lowerWing = stage === 'flourishing' ? c.primary : c.tabActive;
+  const upperWingA = stage === 'initial' ? c.primarySoft : c.primary;
+  const upperWingB = stage === 'flourishing' ? c.secondary : c.accent;
+  const lowerWing = stage === 'blooming' || stage === 'flourishing' ? c.secondary : c.primary;
   const auraOpacity =
-    stage === 'initial' ? 0.16 : stage === 'growing' ? 0.25 : stage === 'blooming' ? 0.35 : 0.45;
+    mood === 'celebrating' ? 0.6 : mood === 'thinking' ? 0.5 : mood === 'sleeping' ? 0.2 : 0.42;
 
   const artwork = (
-    <Pressable onPress={handleInteractiveFlutter} style={styles.artHit}>
-      <Animated.View style={[styles.auraCircle, { backgroundColor: c.glow }, auraAnimStyle]} />
-      <Animated.View style={[styles.artworkWrap, bodyAnimStyle]}>
+    <Pressable
+      onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={`MyAI butterfly companion, ${mood} mood`}
+      style={[styles.artWrap, { width: size, height: size }]}
+    >
+      <Animated.View
+        style={[
+          styles.auraCircle,
+          auraStyle,
+          {
+            width: size * 0.9,
+            height: size * 0.9,
+            borderRadius: size * 0.45,
+            backgroundColor: mood === 'celebrating' ? c.accentSoft : c.primarySoft,
+            opacity: auraOpacity,
+          },
+        ]}
+      />
+      <Animated.View style={[containerStyle, wingStyle]}>
         <Svg width={size} height={size} viewBox="0 0 140 140" fill="none">
           <Defs>
             <LinearGradient id="cmpWingTop" x1="20" y1="30" x2="70" y2="80" gradientUnits="userSpaceOnUse">
@@ -154,29 +327,25 @@ export function ButterflyCompanion({
           </Defs>
           <Circle cx="70" cy="72" r="54" fill={c.primarySoft} fillOpacity={auraOpacity} />
 
-          {/* Floating stage sparkles */}
-          {stage !== 'initial' && (
+          {/* Floating stage & mood sparkles */}
+          {(stage !== 'initial' || mood === 'happy' || mood === 'celebrating' || mood === 'thinking') && (
             <>
               <Circle cx="24" cy="40" r="3" fill={c.sparkle} />
               <Circle cx="116" cy="44" r="2.8" fill={c.sparkle} />
             </>
           )}
-          {(stage === 'blooming' || stage === 'flourishing') && (
+          {(stage === 'blooming' || stage === 'flourishing' || mood === 'celebrating') && (
             <>
               <Circle cx="30" cy="102" r="2.5" fill={c.sparkle} />
               <Circle cx="110" cy="98" r="3" fill={c.sparkle} />
+              <Circle cx="46" cy="24" r="2" fill={c.secondary} />
+              <Circle cx="94" cy="24" r="2" fill={c.accent} />
             </>
           )}
 
           {/* Lower wings */}
-          <Path
-            d="M67 74C49 76 36 89 42 103C47 115 64 104 69 83Z"
-            fill={lowerWing}
-          />
-          <Path
-            d="M73 74C91 76 104 89 98 103C93 115 76 104 71 83Z"
-            fill={lowerWing}
-          />
+          <Path d="M67 74C49 76 36 89 42 103C47 115 64 104 69 83Z" fill={lowerWing} />
+          <Path d="M73 74C91 76 104 89 98 103C93 115 76 104 71 83Z" fill={lowerWing} />
 
           {/* Upper wings */}
           <Path
@@ -202,8 +371,8 @@ export function ButterflyCompanion({
             strokeWidth="1.1"
             strokeLinecap="round"
           />
-          <Circle cx="35" cy="51" r="2.6" fill={c.sparkle} fillOpacity={0.75} />
-          <Circle cx="105" cy="51" r="2.6" fill={c.sparkle} fillOpacity={0.75} />
+          <Circle cx="35" cy="51" r="2.6" fill={c.sparkle} fillOpacity={0.8} />
+          <Circle cx="105" cy="51" r="2.6" fill={c.sparkle} fillOpacity={0.8} />
 
           {/* Infinity ribbon */}
           <Path
@@ -223,10 +392,11 @@ export function ButterflyCompanion({
             strokeLinecap="round"
           />
 
-          {/* Crown AI crystal sparkle */}
+          {/* Crown AI crystal sparkle (dimmer when sleeping) */}
           <Path
             d="M70 22L72.4 30.6L81 33L72.4 35.4L70 44L67.6 35.4L59 33L67.6 30.6L70 22Z"
-            fill={c.sparkle}
+            fill={mood === 'sleeping' ? c.sleep : c.sparkle}
+            fillOpacity={mood === 'sleeping' ? 0.65 : 1}
           />
         </Svg>
       </Animated.View>
@@ -238,74 +408,71 @@ export function ButterflyCompanion({
   }
 
   const meta = STAGE_META[stage];
-  const span = Math.max(1, meta.nextThreshold - meta.minPoints);
-  const levelPct =
-    stage === 'flourishing'
-      ? 100
-      : Math.max(6, Math.min(100, Math.round(((points - meta.minPoints) / span) * 100)));
+  const progressInStage = Math.min(
+    1,
+    Math.max(0.08, (points - meta.minPoints) / Math.max(1, meta.nextThreshold - meta.minPoints))
+  );
 
   return (
-    <View style={[styles.cardRow, { backgroundColor: c.surfaceElevated, borderColor: c.border }]}>
-      {artwork}
-      <View style={styles.textCol}>
-        <View style={styles.levelBadgeRow}>
-          <View style={[styles.levelPill, { backgroundColor: c.primarySoft }]}>
-            <Text style={[styles.levelText, { color: c.primary }]}>
-              Level {meta.level} • {meta.title}
-            </Text>
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={styles.row}>
+        {artwork}
+        <View style={styles.info}>
+          <View style={styles.badgeRow}>
+            <View style={[styles.levelBadge, { backgroundColor: c.primarySoft }]}>
+              <Text style={[styles.levelText, { color: c.primary }]}>Lv.{meta.level}</Text>
+            </View>
+            <Text style={[styles.title, { color: c.text }]}>{meta.title}</Text>
           </View>
-          <Text style={[styles.xpText, { color: c.textSecondary }]}>{points} XP</Text>
+          <Text style={[styles.subtitle, { color: c.textSecondary }]}>
+            {cheerText ?? meta.subtitle}
+          </Text>
+          <View style={[styles.xpTrack, { backgroundColor: c.surfaceTint }]}>
+            <View
+              style={[
+                styles.xpFill,
+                { width: `${Math.round(progressInStage * 100)}%`, backgroundColor: c.primary },
+              ]}
+            />
+          </View>
+          <Text style={[styles.points, { color: c.textMuted }]}>
+            {points} care points • Tap butterfly to say hi
+          </Text>
         </View>
-        <Text style={[styles.stageSub, { color: c.textSecondary }]}>
-          {cheerText ?? meta.subtitle}
-        </Text>
-        <View style={[styles.xpTrack, { backgroundColor: c.chartGrid }]}>
-          <View style={[styles.xpFill, { backgroundColor: c.primary, width: `${levelPct}%` }]} />
-        </View>
-        <Text style={[styles.tapHint, { color: c.textMuted }]}>
-          Tap butterfly to flutter • {stage === 'flourishing' ? 'Max bloom reached!' : `${Math.max(0, meta.nextThreshold - points)} XP to next evolution`}
-        </Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  artHit: {
+  artWrap: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   auraCircle: {
     position: 'absolute',
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    opacity: 0.45,
   },
-  artworkWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  card: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 14,
   },
-  cardRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
-    borderRadius: 22,
-    borderWidth: 1,
   },
-  textCol: {
+  info: {
     flex: 1,
-    gap: 5,
+    gap: 4,
   },
-  levelBadgeRow: {
+  badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
+    gap: 8,
   },
-  levelPill: {
-    paddingHorizontal: 9,
+  levelBadge: {
+    paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
@@ -313,25 +480,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
-  xpText: {
-    fontSize: 12,
+  title: {
+    fontSize: 15,
     fontWeight: '800',
   },
-  stageSub: {
-    fontSize: 13,
-    lineHeight: 18,
+  subtitle: {
+    fontSize: 12.5,
+    lineHeight: 17,
   },
   xpTrack: {
-    height: 7,
+    height: 6,
     borderRadius: 999,
     overflow: 'hidden',
-    marginTop: 2,
+    marginTop: 4,
   },
   xpFill: {
-    height: 7,
+    height: '100%',
     borderRadius: 999,
   },
-  tapHint: {
+  points: {
     fontSize: 11,
+    fontWeight: '700',
+    marginTop: 2,
   },
 });

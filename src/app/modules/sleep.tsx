@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { SimpleBarChart } from '@/components/charts/SvgCharts';
+import { DateTimePickerField } from '@/components/ui/DateTimePickerField';
 import { ModuleHeader } from '@/components/ui/ModuleHeader';
 import {
   Card,
@@ -169,17 +170,19 @@ export default function SleepAndWakeScreen() {
         <View style={styles.formGap}>
           <View style={styles.twoCol}>
             <View style={styles.flexOne}>
-              <ThemedInput
-                label="Bedtime (24h HH:mm)"
+              <DateTimePickerField
+                label="Bedtime"
+                mode="time"
                 value={bedtimeHHmm}
-                onChangeText={setBedtimeHHmm}
+                onChange={setBedtimeHHmm}
               />
             </View>
             <View style={styles.flexOne}>
-              <ThemedInput
-                label="Wake Time (24h HH:mm)"
+              <DateTimePickerField
+                label="Wake Time"
+                mode="time"
                 value={wakeHHmm}
-                onChangeText={setWakeHHmm}
+                onChange={setWakeHHmm}
               />
             </View>
           </View>
@@ -222,12 +225,15 @@ export default function SleepAndWakeScreen() {
               onValueChange={(val) => saveWakeConfig({ enabled: val })}
             />
           </View>
-          <ThemedInput
-            label="Android Clock Alarm Time (24h HH:mm)"
-            hint="MyAI does not create or edit Android Clock alarms; keep this in sync manually."
+          <DateTimePickerField
+            label="Android Clock Alarm Time"
+            mode="time"
             value={alarmTime}
-            onChangeText={setAlarmTime}
+            onChange={setAlarmTime}
           />
+          <Text style={[styles.fieldLbl, { color: c.textMuted }]}>
+            MyAI does not create or edit Android Clock alarms; keep this in sync manually.
+          </Text>
           <View style={styles.twoCol}>
             <View style={styles.flexOne}>
               <ThemedInput

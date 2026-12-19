@@ -2,41 +2,45 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { MENSTRUAL_SYMPTOM_OPTIONS } from '@/constants/defaults';
+import { DateTimePickerField } from '@/components/ui/DateTimePickerField';
 import { ModuleHeader } from '@/components/ui/ModuleHeader';
-import {
-  Card,
-  Chip,
-  EmptyState,
-  PrimaryButton,
-  ScreenContainer,
-  SectionTitle,
-  ThemedInput,
-} from '@/components/ui/Primitives';
+import { Card, PrimaryButton, ScreenContainer, ThemedInput } from '@/components/ui/Primitives';
 import { computeCycleEstimate } from '@/database/repositories/menstrualRepository';
 import { useMyAIStore } from '@/store/useMyAIStore';
 import { useMyAITheme } from '@/theme/ThemeProvider';
 import { FlowLevel, MenstrualMood } from '@/types';
 import { toDateKey } from '@/utils/date';
 
-const FLOW_OPTIONS: { key: FlowLevel; label: string }[] = [
-  { key: 'none', label: 'None' },
-  { key: 'spotting', label: 'Spotting' },
-  { key: 'light', label: 'Light' },
-  { key: 'medium', label: 'Medium' },
-  { key: 'heavy', label: 'Heavy' },
+const FLOW_OPTIONS: { id: FlowLevel; label: string; drops: number }[] = [
+  { id: 'none', label: 'None', drops: 0 },
+  { id: 'spotting', label: 'Spotting', drops: 1 },
+  { id: 'light', label: 'Light', drops: 2 },
+  { id: 'medium', label: 'Medium', drops: 3 },
+  { id: 'heavy', label: 'Heavy', drops: 4 },
 ];
 
-const MOOD_OPTIONS: MenstrualMood[] = [
-  'calm',
-  'happy',
-  'tired',
-  'irritable',
-  'anxious',
-  'low',
+const SYMPTOM_OPTIONS: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'cramps', label: 'Cramps', icon: 'pulse-outline' },
+  { id: 'fatigue', label: 'Fatigue', icon: 'battery-half-outline' },
+  { id: 'bloating', label: 'Bloating', icon: 'water-outline' },
+  { id: 'headache', label: 'Headache', icon: 'flash-outline' },
+  { id: 'acne', label: 'Skin/Acne', icon: 'sparkles-outline' },
+  { id: 'cravings', label: 'Cravings', icon: 'cafe-outline' },
+  { id: 'backache', label: 'Backache', icon: 'body-outline' },
 ];
 
-export default function MenstrualJournalScreen() {
+const MOOD_OPTIONS: { id: MenstrualMood; label: string; emoji: string }[] = [
+  { id: 'calm', label: 'Calm', emoji: '🌿' },
+  { id: 'happy', label: 'Happy', emoji: '☀️' },
+  { id: 'tired', label: 'Tired', emoji: '🌙' },
+  { id: 'irritable', label: 'Irritable', emoji: '⚡' },
+  { id: 'anxious', label: 'Anxious', emoji: '💭' },
+  { id: 'low', label: 'Low', emoji: '🌧️' },
+];
+
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+export default function MenstrualCalendarScreen() {
   const { theme } = useMyAITheme();
   const c = theme.colors;
 
@@ -46,313 +50,490 @@ export default function MenstrualJournalScreen() {
   const removeCycle = useMyAIStore((s) => s.removeCycle);
   const saveMenstrualDay = useMyAIStore((s) => s.saveMenstrualDay);
 
-  const [cycleStart, setCycleStart] = useState(toDateKey());
-  const [cycleEnd, setCycleEnd] = useState('');
-  const [cycleNotes, setCycleNotes] = useState('');
+  const todayKey = toDateKey();
+  const [selectedDate, setSelectedDate] = useState(todayKey);
+  const [viewMonth, setViewMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
 
-  const [logDate, setLogDate] = useState(toDateKey());
-  const [flowLevel, setFlowLevel] = useState<FlowLevel>('none');
-  const [painLevel, setPainLevel] = useState(0);
-  const [mood, setMood] = useState<MenstrualMood | null>('calm');
-  const [symptoms, setSymptoms] = useState<string[]>([]);
-  const [dailyNotes, setDailyNotes] = useState('');
-  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const existingDayLog = useMemo(
+    () => menstrualLogs.find((l) => l.dateKey === selectedDate) ?? null,
+    [menstrualLogs, selectedDate]
+  );
+
+  const [flowLevel, setFlowLevel] = useState<FlowLevel>(existingDayLog?.flowLevel ?? 'none');
+  const [painLevel, setPainLevel] = useState<number>(existingDayLog?.painLevel ?? 0);
+  const [mood, setMood] = useState<MenstrualMood | null>(existingDayLog?.mood ?? null);
+  const [symptoms, setSymptoms] = useState<string[]>(existingDayLog?.symptoms ?? []);
+  const [notes, setNotes] = useState<string>(existingDayLog?.notes ?? '');
+  const [savedNote, setSavedNote] = useState<string | null>(null);
+
+  const handleSelectDate = (dk: string) => {
+    setSelectedDate(dk);
+    setSavedNote(null);
+    const log = menstrualLogs.find((l) => l.dateKey === dk);
+    setFlowLevel(log?.flowLevel ?? 'none');
+    setPainLevel(log?.painLevel ?? 0);
+    setMood(log?.mood ?? null);
+    setSymptoms(log?.symptoms ?? []);
+    setNotes(log?.notes ?? '');
+  };
+
+  const activeCycle = useMemo(
+    () => menstrualCycles.find((cyc) => !cyc.endDate) ?? null,
+    [menstrualCycles]
+  );
 
   const estimate = useMemo(
     () => computeCycleEstimate(menstrualCycles),
     [menstrualCycles]
   );
 
-  const toggleSymptom = (s: string) => {
-    setSymptoms((prev) =>
-      prev.includes(s) ? prev.filter((item) => item !== s) : [...prev, s]
-    );
+  // Build calendar grid cells
+  const calendarCells = useMemo(() => {
+    const firstDay = new Date(viewMonth.year, viewMonth.month, 1);
+    const startOffset = firstDay.getDay();
+    const daysInMonth = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
+    const cells: (string | null)[] = [];
+    for (let i = 0; i < startOffset; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push(
+        `${viewMonth.year}-${String(viewMonth.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+      );
+    }
+    return cells;
+  }, [viewMonth]);
+
+  const monthLabel = useMemo(
+    () =>
+      new Date(viewMonth.year, viewMonth.month, 1).toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      }),
+    [viewMonth]
+  );
+
+  const isPeriodDate = (dk: string): boolean => {
+    for (const cyc of menstrualCycles) {
+      if (dk >= cyc.startDate && (!cyc.endDate ? dk <= todayKey : dk <= cyc.endDate)) {
+        return true;
+      }
+    }
+    const log = menstrualLogs.find((l) => l.dateKey === dk);
+    return Boolean(log && log.flowLevel !== 'none');
   };
 
-  const handleSaveCycle = async () => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(cycleStart.trim())) return;
+  const hasSymptomOrNote = (dk: string): boolean => {
+    const log = menstrualLogs.find((l) => l.dateKey === dk);
+    return Boolean(log && (log.symptoms.length > 0 || log.mood || log.notes || log.painLevel > 0));
+  };
+
+  const handleOneTapStart = async () => {
+    await saveCycle({ startDate: selectedDate });
+    setSavedNote(`Period start recorded for ${selectedDate}.`);
+  };
+
+  const handleOneTapEnd = async () => {
+    if (!activeCycle) return;
     await saveCycle({
-      startDate: cycleStart.trim(),
-      endDate: cycleEnd.trim() || null,
-      notes: cycleNotes.trim() || null,
+      id: activeCycle.id,
+      startDate: activeCycle.startDate,
+      endDate: selectedDate >= activeCycle.startDate ? selectedDate : activeCycle.startDate,
     });
-    setCycleNotes('');
-    setSavedMsg('Cycle dates saved privately on this device.');
+    setSavedNote(`Period end recorded for ${selectedDate}.`);
   };
 
-  const handleSaveDaily = async () => {
+  const handleSaveDayDetails = async () => {
     await saveMenstrualDay({
-      dateKey: logDate.trim() || toDateKey(),
+      dateKey: selectedDate,
       flowLevel,
       painLevel,
       mood,
       symptoms,
-      notes: dailyNotes,
+      notes: notes.trim() || null,
     });
-    setDailyNotes('');
-    setSavedMsg('Daily symptoms & notes saved.');
+    setSavedNote(`Saved details for ${selectedDate}.`);
+  };
+
+  const toggleSymptom = (id: string) => {
+    setSymptoms((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
+  };
+
+  const shiftMonth = (delta: number) => {
+    setViewMonth((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
   };
 
   return (
     <ScreenContainer>
       <ModuleHeader
         title="Cycle & PCOS Journal"
-        subtitle="100% private local storage — never shared externally"
+        subtitle="Private on-device calendar • irregular cycles supported"
       />
 
-      <Card>
-        <Text style={[styles.disclaimer, { color: c.textSecondary }]}>
-          Important: MyAI supports irregular cycles and personal PCOS journaling. Any cycle window shown is a rough personal estimate only — never a medical diagnosis, clinical test, or reliable fertility/contraception indicator.
-        </Text>
-      </Card>
-
-      {savedMsg ? (
-        <View style={[styles.banner, { backgroundColor: c.cycleSoft, borderColor: c.cycle }]}>
-          <Text style={[styles.bannerText, { color: c.text }]}>{savedMsg}</Text>
+      {/* One-Tap Period Actions */}
+      <Card style={styles.card}>
+        <View style={styles.oneTapRow}>
+          <PrimaryButton
+            label={activeCycle ? 'Start New Period' : 'Start Period'}
+            onPress={() => {
+              handleOneTapStart().catch(() => {});
+            }}
+            style={styles.flex1}
+          />
+          {activeCycle ? (
+            <Pressable
+              onPress={() => {
+                handleOneTapEnd().catch(() => {});
+              }}
+              style={[styles.endBtn, { backgroundColor: c.cycleSoft, borderColor: c.cycle }]}
+            >
+              <Text style={[styles.endBtnText, { color: c.cycle }]}>End Period</Text>
+            </Pressable>
+          ) : null}
         </View>
-      ) : null}
-
-      <Card elevated>
-        <SectionTitle
-          title="Personal Cycle Overview (Estimate)"
-          subtitle={
-            estimate.isIrregular
-              ? 'Your logged intervals vary — showing a wide estimated range'
-              : 'Based only on your recorded start dates'
-          }
-        />
-        {estimate.averageCycleDays === null ? (
-          <Text style={[styles.emptyHint, { color: c.textSecondary }]}>
-            Log at least two cycle start dates to view your personal average and range.
+        {estimate.estimatedNextStartDate ? (
+          <Text style={[styles.estimateNote, { color: c.textSecondary }]}>
+            Rough personal estimate: next window around {estimate.estimatedNextStartDate} –{' '}
+            {estimate.estimatedNextWindowEnd ?? estimate.estimatedNextStartDate} (
+            {estimate.isIrregular ? 'irregular pattern' : `avg ${estimate.averageCycleDays ?? '—'}d`}). Not for fertility or contraception.
           </Text>
         ) : (
-          <View style={styles.estimateBox}>
-            <Text style={[styles.estLine, { color: c.text }]}>
-              Average logged cycle: ~{estimate.averageCycleDays} days (range{' '}
-              {estimate.shortestCycleDays}–{estimate.longestCycleDays} days)
+          <Text style={[styles.estimateNote, { color: c.textMuted }]}>
+            Private & stored only on your phone. Estimates appear after 2+ cycles.
+          </Text>
+        )}
+      </Card>
+
+      {/* Interactive Monthly Calendar */}
+      <Card style={styles.card}>
+        <View style={styles.calHeader}>
+          <Pressable onPress={() => shiftMonth(-1)} style={styles.navBtn}>
+            <Ionicons name="chevron-back" size={20} color={c.text} />
+          </Pressable>
+          <Text style={[styles.monthTitle, { color: c.text }]}>{monthLabel}</Text>
+          <Pressable onPress={() => shiftMonth(1)} style={styles.navBtn}>
+            <Ionicons name="chevron-forward" size={20} color={c.text} />
+          </Pressable>
+        </View>
+
+        <View style={styles.weekRow}>
+          {WEEKDAYS.map((w, idx) => (
+            <Text key={`${w}-${idx}`} style={[styles.weekCell, { color: c.textMuted }]}>
+              {w}
             </Text>
-            {estimate.estimatedNextStartDate && (
-              <Text style={[styles.estLine, { color: c.cycle }]}>
-                Estimated next window: {estimate.estimatedNextStartDate} to{' '}
-                {estimate.estimatedNextWindowEnd} (estimate only)
+          ))}
+        </View>
+
+        <View style={styles.daysGrid}>
+          {calendarCells.map((dk, idx) => {
+            if (!dk) return <View key={`empty-${idx}`} style={styles.dayCell} />;
+            const selected = dk === selectedDate;
+            const period = isPeriodDate(dk);
+            const hasLog = hasSymptomOrNote(dk);
+            const dayNum = Number(dk.split('-')[2]);
+
+            return (
+              <Pressable
+                key={dk}
+                onPress={() => handleSelectDate(dk)}
+                style={[
+                  styles.dayCell,
+                  period && { backgroundColor: c.cycleSoft },
+                  selected && { borderColor: c.primary, borderWidth: 2 },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.dayNum,
+                    { color: period ? c.cycle : c.text },
+                    dk === todayKey && { fontWeight: '900', textDecorationLine: 'underline' },
+                  ]}
+                >
+                  {dayNum}
+                </Text>
+                {hasLog ? <View style={[styles.dot, { backgroundColor: c.primary }]} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      {/* Selected Day Visual Details */}
+      <Card style={styles.card}>
+        <DateTimePickerField
+          label="Selected Date"
+          mode="date"
+          value={selectedDate}
+          onChange={handleSelectDate}
+        />
+
+        <Text style={[styles.fieldLabel, { color: c.textSecondary }]}>Flow (optional)</Text>
+        <View style={styles.chipWrap}>
+          {FLOW_OPTIONS.map((opt) => {
+            const active = flowLevel === opt.id;
+            return (
+              <Pressable
+                key={opt.id}
+                onPress={() => setFlowLevel(opt.id)}
+                style={[
+                  styles.visualChip,
+                  {
+                    backgroundColor: active ? c.cycleSoft : c.surfaceTint,
+                    borderColor: active ? c.cycle : c.borderSubtle,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: active ? c.cycle : c.text }]}>
+                  {opt.drops > 0 ? '💧'.repeat(opt.drops) + ' ' : ''}
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.fieldLabel, { color: c.textSecondary }]}>Symptoms</Text>
+        <View style={styles.chipWrap}>
+          {SYMPTOM_OPTIONS.map((sym) => {
+            const active = symptoms.includes(sym.id);
+            return (
+              <Pressable
+                key={sym.id}
+                onPress={() => toggleSymptom(sym.id)}
+                style={[
+                  styles.visualChip,
+                  {
+                    backgroundColor: active ? c.primarySoft : c.surfaceTint,
+                    borderColor: active ? c.primary : c.borderSubtle,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={sym.icon}
+                  size={14}
+                  color={active ? c.primary : c.textSecondary}
+                />
+                <Text style={[styles.chipText, { color: active ? c.primary : c.text }]}>
+                  {sym.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.fieldLabel, { color: c.textSecondary }]}>Mood</Text>
+        <View style={styles.chipWrap}>
+          {MOOD_OPTIONS.map((m) => {
+            const active = mood === m.id;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => setMood(active ? null : m.id)}
+                style={[
+                  styles.visualChip,
+                  {
+                    backgroundColor: active ? c.secondarySoft : c.surfaceTint,
+                    borderColor: active ? c.secondary : c.borderSubtle,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: c.text }]}>
+                  {m.emoji} {m.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.fieldLabel, { color: c.textSecondary }]}>
+          Pain Level ({painLevel}/5)
+        </Text>
+        <View style={styles.painRow}>
+          {[0, 1, 2, 3, 4, 5].map((lvl) => (
+            <Pressable
+              key={lvl}
+              onPress={() => setPainLevel(lvl)}
+              style={[
+                styles.painDot,
+                {
+                  backgroundColor: painLevel === lvl ? c.cycle : c.surfaceTint,
+                  borderColor: painLevel === lvl ? c.cycle : c.border,
+                },
+              ]}
+            >
+              <Text style={{ color: painLevel === lvl ? '#FFF' : c.text, fontWeight: '800' }}>
+                {lvl}
               </Text>
-            )}
-          </View>
-        )}
-      </Card>
-
-      <Card>
-        <SectionTitle title="Log Period Dates" subtitle="YYYY-MM-DD format" />
-        <View style={styles.formGap}>
-          <View style={styles.twoCol}>
-            <View style={styles.flexOne}>
-              <ThemedInput
-                label="Start Date"
-                value={cycleStart}
-                onChangeText={setCycleStart}
-                placeholder="2026-12-17"
-              />
-            </View>
-            <View style={styles.flexOne}>
-              <ThemedInput
-                label="End Date (optional)"
-                value={cycleEnd}
-                onChangeText={setCycleEnd}
-                placeholder="2026-12-22"
-              />
-            </View>
-          </View>
-          <ThemedInput
-            label="Personal Observations / Notes"
-            value={cycleNotes}
-            onChangeText={setCycleNotes}
-          />
-          <PrimaryButton label="Save Period Dates" onPress={handleSaveCycle} />
+            </Pressable>
+          ))}
         </View>
+
+        <ThemedInput
+          value={notes}
+          onChangeText={setNotes}
+          placeholder="Optional personal notes..."
+        />
+
+        {savedNote ? (
+          <Text style={[styles.savedNote, { color: c.success }]}>✓ {savedNote}</Text>
+        ) : null}
+
+        <PrimaryButton
+          label="Save Day Entry"
+          onPress={() => {
+            handleSaveDayDetails().catch(() => {});
+          }}
+        />
       </Card>
 
-      <Card>
-        <SectionTitle title="Daily Flow, Pain & Symptoms" />
-        <View style={styles.formGap}>
-          <ThemedInput label="Date (YYYY-MM-DD)" value={logDate} onChangeText={setLogDate} />
-          <Text style={[styles.lbl, { color: c.text }]}>Flow</Text>
-          <View style={styles.chipRow}>
-            {FLOW_OPTIONS.map((f) => (
-              <Chip
-                key={f.key}
-                label={f.label}
-                selected={flowLevel === f.key}
-                tintColor={c.cycle}
-                onPress={() => setFlowLevel(f.key)}
-              />
-            ))}
-          </View>
-
-          <Text style={[styles.lbl, { color: c.text }]}>Pain Level (0–5)</Text>
-          <View style={styles.chipRow}>
-            {[0, 1, 2, 3, 4, 5].map((p) => (
-              <Chip
-                key={p}
-                label={String(p)}
-                selected={painLevel === p}
-                tintColor={c.cycle}
-                onPress={() => setPainLevel(p)}
-              />
-            ))}
-          </View>
-
-          <Text style={[styles.lbl, { color: c.text }]}>Mood</Text>
-          <View style={styles.chipRow}>
-            {MOOD_OPTIONS.map((m) => (
-              <Chip
-                key={m}
-                label={m}
-                selected={mood === m}
-                tintColor={c.cycle}
-                onPress={() => setMood(m)}
-              />
-            ))}
-          </View>
-
-          <Text style={[styles.lbl, { color: c.text }]}>Symptoms</Text>
-          <View style={styles.chipRow}>
-            {MENSTRUAL_SYMPTOM_OPTIONS.map((sym) => (
-              <Chip
-                key={sym}
-                label={sym.replace('_', ' ')}
-                selected={symptoms.includes(sym)}
-                tintColor={c.cycle}
-                onPress={() => toggleSymptom(sym)}
-              />
-            ))}
-          </View>
-
-          <ThemedInput
-            label="Personal Notes"
-            value={dailyNotes}
-            onChangeText={setDailyNotes}
-          />
-          <PrimaryButton label="Save Daily Journal" onPress={handleSaveDaily} />
-        </View>
-      </Card>
-
-      <Card>
-        <SectionTitle title="Cycle & Symptom History" />
-        {menstrualCycles.length === 0 && menstrualLogs.length === 0 ? (
-          <View style={styles.spacer}>
-            <EmptyState
-              title="No entries yet"
-              message="Your personal cycle and PCOS symptom logs will appear here."
-            />
-          </View>
-        ) : (
-          <View style={styles.formGap}>
-            {menstrualCycles.map((cy) => (
-              <View
-                key={`cy-${cy.id}`}
-                style={[styles.histRow, { backgroundColor: c.backgroundSecondary }]}
-              >
-                <View style={styles.flexOne}>
-                  <Text style={[styles.histTitle, { color: c.text }]}>
-                    Period: {cy.startDate}
-                    {cy.endDate ? ` → ${cy.endDate}` : ' (ongoing)'}
+      {/* Previous Cycle History */}
+      {menstrualCycles.length > 0 ? (
+        <Card style={styles.card}>
+          <Text style={[styles.monthTitle, { color: c.text }]}>Cycle History</Text>
+          {menstrualCycles.slice(0, 8).map((cyc) => (
+            <View
+              key={cyc.id}
+              style={[styles.historyRow, { borderBottomColor: c.borderSubtle }]}
+            >
+              <View style={styles.flex1}>
+                <Text style={[styles.chipText, { color: c.text }]}>
+                  {cyc.startDate} → {cyc.endDate ?? 'Ongoing'}
+                </Text>
+                {cyc.cycleLengthDays ? (
+                  <Text style={[styles.estimateNote, { color: c.textMuted }]}>
+                    Cycle length: {cyc.cycleLengthDays} days
                   </Text>
-                  <Text style={[styles.histSub, { color: c.textSecondary }]}>
-                    {cy.cycleLengthDays ? `Gap from prior cycle: ${cy.cycleLengthDays} days` : 'First recorded cycle'}
-                    {cy.notes ? ` • ${cy.notes}` : ''}
-                  </Text>
-                </View>
-                <Pressable onPress={() => removeCycle(cy.id)}>
-                  <Ionicons name="trash-outline" size={18} color={c.danger} />
-                </Pressable>
+                ) : null}
               </View>
-            ))}
-
-            {menstrualLogs.slice(0, 10).map((dl) => (
-              <View
-                key={`dl-${dl.id}`}
-                style={[styles.histRow, { backgroundColor: c.surfaceElevated }]}
+              <Pressable
+                onPress={() => {
+                  removeCycle(cyc.id).catch(() => {});
+                }}
               >
-                <View style={styles.flexOne}>
-                  <Text style={[styles.histTitle, { color: c.text }]}>
-                    {dl.dateKey} • Flow: {dl.flowLevel} • Pain: {dl.painLevel}/5
-                  </Text>
-                  <Text style={[styles.histSub, { color: c.textSecondary }]}>
-                    {dl.mood ? `Mood: ${dl.mood}` : ''}
-                    {dl.symptoms.length > 0 ? ` • ${dl.symptoms.join(', ')}` : ''}
-                  </Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-      </Card>
+                <Ionicons name="trash-outline" size={18} color={c.danger} />
+              </Pressable>
+            </View>
+          ))}
+        </Card>
+      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  disclaimer: {
-    fontSize: 12,
-    lineHeight: 18,
+  card: {
+    padding: 16,
+    gap: 12,
+    marginBottom: 14,
   },
-  banner: {
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  bannerText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  emptyHint: {
-    marginTop: 8,
-    fontSize: 13,
-  },
-  estimateBox: {
-    marginTop: 10,
-    gap: 4,
-  },
-  estLine: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  formGap: {
-    gap: 10,
-    marginTop: 10,
-  },
-  twoCol: {
+  oneTapRow: {
     flexDirection: 'row',
     gap: 10,
   },
-  flexOne: {
+  flex1: {
     flex: 1,
   },
-  lbl: {
-    fontSize: 13,
+  endBtn: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
+  endBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  estimateNote: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  calHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  navBtn: {
+    padding: 6,
+  },
+  monthTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  weekRow: {
+    flexDirection: 'row',
+  },
+  weekCell: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 12,
     fontWeight: '700',
   },
-  chipRow: {
+  daysGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  dayCell: {
+    width: '14.28%',
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  dayNum: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    marginTop: 2,
+  },
+  fieldLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  chipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  spacer: {
-    marginTop: 10,
-  },
-  histRow: {
+  visualChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    gap: 10,
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  histTitle: {
-    fontSize: 14,
+  chipText: {
+    fontSize: 12.5,
     fontWeight: '700',
   },
-  histSub: {
-    fontSize: 12,
-    marginTop: 2,
+  painRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  painDot: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  savedNote: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
   },
 });

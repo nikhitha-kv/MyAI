@@ -2,13 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { WATER_PRESETS_ML } from '@/constants/defaults';
+import { WATER_PRESET_LABELS, WATER_PRESETS_ML } from '@/constants/defaults';
 import { ProgressRing, SimpleBarChart } from '@/components/charts/SvgCharts';
 import {
   AnimatedProgressBar,
+  AnimatedWaterWave,
   BouncyPressable,
   GradientSurface,
 } from '@/components/ui/AnimatedPrimitives';
+import { DateTimePickerField } from '@/components/ui/DateTimePickerField';
 import { ModuleHeader } from '@/components/ui/ModuleHeader';
 import {
   Card,
@@ -133,6 +135,7 @@ export default function HydrationTrackerScreen() {
             <Text style={[styles.targetText, { color: c.textSecondary }]}>
               of your {targetMl} ml daily goal
             </Text>
+            <AnimatedWaterWave progressPct={pct} height={18} />
             <AnimatedProgressBar progressPct={pct} color={c.water} height={8} />
             <Text style={[styles.hintText, { color: c.water }]}>
               {todayWaterMl >= targetMl
@@ -143,7 +146,7 @@ export default function HydrationTrackerScreen() {
         </View>
 
         <View style={styles.presetRow}>
-          {WATER_PRESETS_ML.map((ml) => (
+          {(profile?.hydrationPresetsMl?.length ? profile.hydrationPresetsMl : WATER_PRESETS_ML).map((ml) => (
             <BouncyPressable
               key={ml}
               onPress={() => logWater(ml)}
@@ -158,8 +161,11 @@ export default function HydrationTrackerScreen() {
                   },
                 ]}
               >
-                <Ionicons name="water" size={18} color={c.water} />
-                <Text style={[styles.presetText, { color: c.water }]}>+{ml} ml</Text>
+                <Ionicons name="water" size={16} color={c.water} />
+                <Text style={[styles.presetLabel, { color: c.water }]}>
+                  {WATER_PRESET_LABELS[ml] ?? `${ml} ml`}
+                </Text>
+                <Text style={[styles.presetMl, { color: c.textSecondary }]}>{ml} ml</Text>
               </View>
             </BouncyPressable>
           ))}
@@ -305,29 +311,37 @@ export default function HydrationTrackerScreen() {
               />
               <View style={styles.twoCol}>
                 <View style={styles.flexOne}>
-                  <ThemedInput
+                  <DateTimePickerField
                     label="Active Start"
+                    mode="time"
                     value={startText}
-                    onChangeText={setStartText}
+                    onChange={setStartText}
                   />
                 </View>
                 <View style={styles.flexOne}>
-                  <ThemedInput label="Active End" value={endText} onChangeText={setEndText} />
+                  <DateTimePickerField
+                    label="Active End"
+                    mode="time"
+                    value={endText}
+                    onChange={setEndText}
+                  />
                 </View>
               </View>
               <View style={styles.twoCol}>
                 <View style={styles.flexOne}>
-                  <ThemedInput
+                  <DateTimePickerField
                     label="Quiet Start"
+                    mode="time"
                     value={quietStartText}
-                    onChangeText={setQuietStartText}
+                    onChange={setQuietStartText}
                   />
                 </View>
                 <View style={styles.flexOne}>
-                  <ThemedInput
+                  <DateTimePickerField
                     label="Quiet End"
+                    mode="time"
                     value={quietEndText}
-                    onChangeText={setQuietEndText}
+                    onChange={setQuietEndText}
                   />
                 </View>
               </View>
@@ -369,17 +383,26 @@ const styles = StyleSheet.create({
   },
   presetBtn: {
     flex: 1,
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
+    gap: 2,
+    paddingVertical: 10,
     borderRadius: 14,
     borderWidth: 1,
   },
   presetText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
+  },
+  presetLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  presetMl: {
+    fontSize: 10,
+    textAlign: 'center',
   },
   customRow: {
     flexDirection: 'row',

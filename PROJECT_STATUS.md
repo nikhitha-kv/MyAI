@@ -3,35 +3,36 @@
 **App Name:** MyAI  
 **Tagline:** Your Life. Your Rhythm. Your Growth.  
 **Package ID:** `com.myai.companion`  
-**Version:** `1.0.0` (`versionCode: 1`)  
-**Last Updated:** 2026-12-17
+**Branch:** `feat/myai-2.0`  
+**Last Updated:** 2026-12-19
 
-## Completed Modules
-- Phase 1: Expo SDK 58 + React Native 0.88 + TypeScript foundation, original SVG/PNG Butterfly+Infinity+Sparkle branding assets
-- Phase 2: 4 complete themes (`Pastel Green`, `Dark Aqua Green`, `Butterfly Garden`, `Galaxy`) + `System Default`, English + Tanglish localization, 3-step skippable Onboarding, customizable Dashboard
-- Phase 3: Food & Calorie Tracker (starter Indian food library, favorites, recents, Repeat Meal, custom foods, edit/delete), Hydration Tracker, Weight Journey, Medicine Reminders, Wake-up Check-in & Sleep Tracker, Private Menstrual & PCOS Journal, Movement Breaks, Habits & Routines, Task Management
-- Phase 4: Local Notification Engine (7 Android channels, interactive actions, quiet hours, permission diagnostics) + Native Kotlin Android Home-Screen Widget (`MyAIWidgetProvider`, `MyAIQuickActionActivity`, `MyAIWidgetDbHelper` sharing `myai.db`, `MyAINativeModule`, `MyAIBootReceiver`, App Shortcuts)
-- Phase 5: Deterministic Offline Personal Insights & Grounded Q&A, Animated Butterfly Companion, Combined Activity Calendar
-- Phase 6: JSON Backup/Restore (schema & duplicate validation + preview), CSV Export, Optional Google Drive adapter slot, Privacy & Clear All Data controls
-- Phase 7: Automated Unit & SQLite Tests (18/18 passed), TypeScript & ESLint (0 errors), Debug APK + Signed Release APK (`dist/MyAI-release.apk`) verified via `apksigner` and `aapt2`, complete documentation
+## Completed Modules (MyAI 2.0)
 
-## Pending / Not Tested on Hardware
-- Physical Android phone installation & live device testing (no physical device was connected via ADB during this build session)
+- **Visual Identity & 4 Themes**: `Pastel Dream`, `Dark Aqua`, `Butterfly Garden`, `Galaxy` + `System Default`, persisted in SQLite (`user_profile`) with graceful migration from 1.0 theme IDs (`mixed_pastel`, `lavender_peach`, `pastel_green`).
+- **Animated Butterfly Companion**: 8 animation states (`idle`, `thinking`, `talking`, `happy`, `encouraging`, `reminding`, `sleeping`, `celebrating`) in `src/components/brand/ButterflyCompanion.tsx`, respecting `reducedMotion`.
+- **AI-First Home & Minimal 4-Tab Navigation**: `Home`, `Chat`, `My Day`, `Profile` (`src/app/(tabs)/_layout.tsx`) with contextual greeting, quick replies, daily rhythm summary, and contextual quick actions.
+- **Full Conversational AI & OpenRouter Integration**:
+  - Persistent SQLite chat history (`ai_conversations`, `ai_messages`, `ai_memory` via v2 migration).
+  - Model-provider abstraction (`src/services/ai/modelConfig.ts`, `prompts.ts`, `companionEngine.ts`, `aiTools.ts`) supporting `qwen/qwen3.8-flash`, `deepseek/deepseek-v4.1-flash`, `mistralai/mistral-5-flash`, `qwen/qwen4-35b-a3b`.
+  - Device-only `expo-secure-store` key storage + optional proxy URL (no hardcoded secrets in source or APK) + deterministic offline fallback.
+- **Indian Food-First Tracker**: Expanded `STARTER_INDIAN_FOODS` with Breakfast, Lunch/Dinner, and Snacks/Drinks items + auto-calculated estimated nutrition (`foodEstimator.ts`).
+- **Hydration Tracker**: Tiny-sip presets (`15 ml`, `30 ml`, `50 ml`, `100 ml`, `250 ml`), `AnimatedWaterWave`, undo/edit/delete, and automatic reminder pause at target.
+- **Reliable Medicine & Notification Engine**:
+  - 7-day per-occurrence `dateKey` medicine scheduling (`myai-med-${med.id}-${dayKey}`), explicit cancellation on `taken`/`skipped`, `missed` status rollover, and live Notification Diagnostics in **Medicine** & **Profile**.
+  - Movement reminders bounded strictly to `profile.workStartTime` – `profile.workEndTime` and `profile.workDays`.
+- **Redesigned Cycle & Date/Time Pickers**: Interactive monthly calendar in `src/app/modules/menstrual.tsx` + native `DateTimePickerField` (`@react-native-community/datetimepicker`) across Profile, Sleep, Medicine, Water, Menstrual, and Tasks.
+- **Native Android Widget**: Preserved Kotlin `MyAIWidgetProvider`, `MyAIQuickActionActivity`, and `MyAIWidgetDbHelper` sharing `files/SQLite/myai.db`.
 
-## Current Blockers
-- None for build or offline functionality. Physical phone testing awaits installing `dist/MyAI-release.apk` on your device.
+## Verification & Build Status
 
-## Tests Performed
-- `npm run typecheck` (`tsc --noEmit`): PASSED (0 errors)
-- `npm run lint` (`expo lint`): PASSED (0 errors)
-- `npm test` (`jest`): PASSED (4 suites, 18 tests)
-- `npx expo export --platform android`: PASSED (2,158 modules bundled)
-- `gradlew assembleDebug`: PASSED (`dist/MyAI-debug.apk`)
-- `gradlew assembleRelease`: PASSED (`dist/MyAI-release.apk`, verified via `apksigner` and `aapt2`)
+- `npm run typecheck` (`tsc --noEmit`): **Passed (0 errors)**
+- `npm run lint` (`expo lint`): **Passed (0 errors, 0 warnings)**
+- `npm test` (`jest`): **Passed (5/5 suites, 27/27 tests)**
+- `npx expo-doctor`: **Passed (20/20 checks)**
+- Debug APK: `dist/MyAI-debug.apk` (141.5 MB)
+- Signed Release APK: `dist/MyAI-release.apk` (65.2 MB, V2 signed & verified via `apksigner`)
 
 ## Known Limitations
-- Documented honestly in `docs/QA_TEST_REPORT.md` and `docs/ANDROID_NATIVE_AND_NOTIFICATIONS.md`.
 
-## Latest Build Status
-- Signed Release APK verified at `dist/MyAI-release.apk` (61,540,082 bytes) including layered butterfly branding, soft light/dark theme gradients, Reanimated micro-animations, gamified Daily Harmony Quests, and warm anti-nag notifications.
-- Debug APK available at `dist/MyAI-debug.apk` (138,217,873 bytes).
+- Real-device physical Android testing (reboot rescheduling, OEM battery optimization, home-screen widget pinning) was not executed in this environment.
+- Cloud AI requires either a user-entered OpenRouter key in **Profile → AI Companion** or a backend proxy URL; offline mode works out of the box.

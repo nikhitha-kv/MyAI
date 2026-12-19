@@ -10,6 +10,9 @@ type TranslationDictionary = {
   };
   tabs: {
     home: string;
+    chat: string;
+    myday: string;
+    profile: string;
     track: string;
     insights: string;
     calendar: string;
@@ -70,10 +73,13 @@ const en: TranslationDictionary = {
   },
   tabs: {
     home: 'Home',
-    track: 'Track',
+    chat: 'Chat',
+    myday: 'My Day',
+    profile: 'Profile',
+    track: 'My Day',
     insights: 'Insights',
     calendar: 'Calendar',
-    settings: 'Settings',
+    settings: 'Profile',
   },
   quickActions: {
     water: 'Water',
@@ -130,10 +136,13 @@ const tanglish: TranslationDictionary = {
   },
   tabs: {
     home: 'Home',
-    track: 'Track',
+    chat: 'Chat',
+    myday: 'My Day',
+    profile: 'Profile',
+    track: 'My Day',
     insights: 'Insights',
     calendar: 'Calendar',
-    settings: 'Settings',
+    settings: 'Profile',
   },
   quickActions: {
     water: 'Water',

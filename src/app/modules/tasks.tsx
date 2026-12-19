@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
 
+import { DateTimePickerField } from '@/components/ui/DateTimePickerField';
 import { ModuleHeader } from '@/components/ui/ModuleHeader';
 import {
   Card,
@@ -292,11 +293,11 @@ export default function TasksScreen() {
                   control={control}
                   name="dueDate"
                   render={({ field: { value, onChange } }) => (
-                    <ThemedInput
+                    <DateTimePickerField
                       label="Due Date"
-                      value={value ?? ''}
-                      onChangeText={onChange}
-                      placeholder="YYYY-MM-DD"
+                      mode="date"
+                      value={value || toDateKey()}
+                      onChange={onChange}
                     />
                   )}
                 />
@@ -306,11 +307,11 @@ export default function TasksScreen() {
                   control={control}
                   name="dueTime"
                   render={({ field: { value, onChange } }) => (
-                    <ThemedInput
+                    <DateTimePickerField
                       label="Due Time (opt.)"
-                      value={value ?? ''}
-                      onChangeText={onChange}
-                      placeholder="17:00"
+                      mode="time"
+                      value={value || '09:00'}
+                      onChange={onChange}
                     />
                   )}
                 />

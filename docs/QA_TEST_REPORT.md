@@ -1,70 +1,29 @@
-# MyAI QA & Verification Report
+# MyAI 2.0 — QA Test Report
 
-**Version Tested:** `1.0.0` (`versionCode: 1`, `com.myai.companion`)  
-**Date:** 2026-12-17  
-**Environment:** Windows, Node v24.15.0, Expo SDK 58, Android Gradle Plugin + NDK 27.1.12297006
+**App:** MyAI (`com.myai.companion`)  
+**Version:** `2.0.0`  
+**Branch:** `feat/myai-2.0`
 
----
+## Automated Checks
 
-## Summary
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| TypeScript | `npm run typecheck` (`tsc --noEmit`) | Passed (0 errors) | Strict mode |
+| ESLint | `npm run lint` (`expo lint`) | Passed (0 errors, 0 warnings) | React Compiler hooks rules verified |
+| Unit & Migration Tests | `npm test` (`jest`) | Passed (5 suites, 27/27 tests) | Covers food, hydration, weight, tasks, cycles, AI offline parser, themes, backup, and SQLite scheduling |
 
-| Category | Status | Scope & Notes |
-|---|---|---|
-| TypeScript Strict Check (`tsc --noEmit`) | **PASSED** | 0 type errors across all app, database, store, notification, and test files |
-| ESLint (`expo lint`) | **PASSED** | 0 errors, 0 warnings across `src/` |
-| Automated Unit & Logic Tests (`jest`) | **PASSED** | 4 suites, 18 tests passed (`calculations`, `dateAndScheduling`, `insightsAndBackup`, `databaseInMemory`) |
-| SQLite Schema & Migration Test | **PASSED** | Verified against real in-memory SQLite (`node:sqlite`): `PRAGMA user_version = 1`, FK cascades, unique constraints, CRUD |
-| Metro Production Hermes Bundle (`expo export`) | **PASSED** | 2,158 modules + 46 font/image assets bundled cleanly into `.hbc` (6.3 MB) |
-| Android Debug APK (`assembleDebug`) | **PASSED** | Compiled Kotlin widget, native module, boot receiver, and C++ TurboModules (`dist/MyAI-debug.apk`, 138,217,873 bytes) |
-| Android Signed Release APK (`assembleRelease`) | **PASSED** | R8-minified, Lint-Vital verified, signed APK (`dist/MyAI-release.apk`, 61,383,514 bytes) |
-| APK Signature & Manifest Verification (`apksigner`, `aapt2`) | **PASSED** | Signed by `CN=MyAI Companion, OU=Mobile, O=MyAI, L=Chennai, ST=TN, C=IN` (SHA-256 `a3f8bac9...`); `package='com.myai.companion'`, `application-label='MyAI'` |
-| Physical Android Device Tests | **NOT TESTED** | No physical Android phone was connected via ADB (`adb devices -l` returned empty) during this build session |
+## Regression Checklist (1.0 Issues Addressed in 2.0)
 
----
+1. **Medicine notification appearing after Taken / recreating completed doses**: Fixed via 7-day per-occurrence `dateKey` identifiers (`myai-med-${med.id}-${dayKey}`) and `cancelMedicineDoseNotifications()` on `taken`/`skipped`.
+2. **Notification Diagnostics**: Added live diagnostic snapshot inside **Medicine** & **Profile → Notifications** showing permission status, live scheduled triggers, and delivery/action history.
+3. **Food logging & Indian food catalog**: Expanded `STARTER_INDIAN_FOODS` with all requested Breakfast, Lunch/Dinner, and Snacks/Drinks items; automatic calorie/macro calculation from stored estimates and `foodEstimator.ts`.
+4. **Water logging too restrictive**: Configured tiny-sip presets (`15 ml`, `30 ml`, `50 ml`, `100 ml`, `250 ml`) + custom amount + `AnimatedWaterWave` visual tank + undo/edit/delete.
+5. **Menstrual date entry**: Redesigned `src/app/modules/menstrual.tsx` around an interactive monthly calendar with one-tap Start/End Period, visual flow/symptom/mood/pain selectors, and native `DateTimePickerField`.
+6. **Manual date/time typing**: Replaced manual text date/time inputs in Profile, Sleep, Medicine, Water, Menstrual, and Tasks with `@react-native-community/datetimepicker`.
+7. **Movement reminders**: Strictly bounded to `profile.workStartTime` – `profile.workEndTime` and `profile.workDays`.
+8. **AI Companion**: OpenRouter model-provider abstraction (`qwen/qwen3.8-flash` default) with `expo-secure-store` key storage, optional proxy URL, confirmation cards for consequential writes, and deterministic offline fallback.
 
-## Automated Tests Passed (18 / 18)
+## Known Android Limitations
 
-1. `src/__tests__/calculations.test.ts`
-   - Food portion scaling (half, single, double portions) and daily macro summation
-   - Weight progress across 106 kg → 80 kg → 65 kg → maintenance mode, weekly & monthly deltas
-   - Task recurrence next-due-date (`daily`, `weekly`, `monthly`, `none`) and overdue detection
-   - Daily rhythm score and Butterfly Companion evolution stage mapping
-2. `src/__tests__/dateAndScheduling.test.ts`
-   - Sleep duration across midnight (`22:45` → `07:30` = 525 min)
-   - Wake check-in delay arithmetic across midnight
-   - Hydration/movement reminder slot generation respecting quiet hours
-   - Overnight quiet-hour range checks and 7-column month calendar grids
-3. `src/__tests__/insightsAndBackup.test.ts`
-   - Resolution for all 4 themes (`pastel_green`, `dark_aqua`, `butterfly_garden`, `galaxy`) and `system` fallback
-   - English & English+Tanglish non-judgmental translations
-   - Irregular menstrual cycle estimates (`isIrregular`, shortest/longest range)
-   - Grounded deterministic insights & missing-data honesty
-   - Backup JSON schema validation, malformed JSON rejection, and duplicate row detection
-4. `src/__tests__/databaseInMemory.test.ts`
-   - Full `MIGRATIONS` DDL execution on SQLite (`PRAGMA user_version = 1`)
-   - Hydration insert & sum aggregation
-   - Medicine cascade delete to `medicine_logs`
-   - Duplicate date constraint enforcement on `menstrual_daily_logs`
-
----
-
-## Not Tested Yet (Requires Physical Android Phone)
-
-Because no physical Android phone was attached via USB/ADB during the build session, the following real-device checks remain **Not Tested** until you install `dist/MyAI-release.apk` on your phone:
-
-- Fresh APK installation and launcher icon / splash screen visual verification
-- Interactive home-screen widget placement (`MyAI Quick Rhythm`) and tap actions (Water, Medicine, Food, Tasks) + foreground sync
-- Android 13+ runtime notification permission prompt (grant & deny flows)
-- Exact alarm permission grant/deny behavior and OEM battery optimization effects
-- Notification delivery and action buttons (`Taken`, `Snooze`, `Skip`, `+250 ml`, `I'm awake`) after force-stop and device reboot
-- Physical device dark/light system theme switching and document picker JSON/CSV export & restore
-
----
-
-## Known Limitations
-
-1. **Notification Timing on Android**: Android Doze mode, battery optimization, OEM background killers, and denied `SCHEDULE_EXACT_ALARM` access can delay or batch scheduled local notifications.
-2. **Phone Alarm Reference**: MyAI stores your manually entered phone alarm reference time and never reads or modifies the Android Clock app.
-3. **Nutrition & Cycle Estimates**: Food calories/macros are household estimates; menstrual predictions are personal estimates only and not for clinical diagnosis or contraception.
-4. **Google Drive Backup**: Optional Google Drive backup requires configuring `EXPO_PUBLIC_GOOGLE_CLIENT_ID`; without it, MyAI runs 100% offline with local JSON/CSV export and restore.
-5. **Architecture Coverage**: Release APK bundles `arm64-v8a` and `armeabi-v7a` ABIs (covers physical Android phones; `x86`/`x86_64` emulator ABIs were excluded to keep APK size and build time practical).
+- Android Doze mode and OEM battery savers (Xiaomi/MIUI, Samsung, OnePlus, Vivo, Oppo) may delay background notifications when exact-alarm permission is restricted or battery optimization is active.
+- Native Kotlin Android widget (`MyAIWidgetProvider`) and real-device reboot behavior require installation on a physical Android phone to verify end-to-end.

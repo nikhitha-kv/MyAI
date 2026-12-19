@@ -28,9 +28,13 @@ const sampleProfile: UserProfile = {
   workEndTime: '18:30',
   workDays: [1, 2, 3, 4, 5],
   hydrationTargetMl: 2500,
+  hydrationPresetsMl: [15, 30, 50, 100, 250],
   gamificationEnabled: true,
+  reducedMotion: false,
   menstrualTrackingEnabled: true,
   lockScreenPrivacy: true,
+  aiCloudEnabled: false,
+  aiModel: 'qwen/qwen3.8-flash',
   onboardingCompleted: true,
   dashboardSections: DEFAULT_DASHBOARD_SECTIONS,
   createdAt: '2026-12-01T00:00:00Z',
@@ -38,15 +42,16 @@ const sampleProfile: UserProfile = {
 };
 
 describe('Insights, Menstrual estimates, Themes, Localization & Backup validation', () => {
-  it('resolves all six themes and system fallback', () => {
-    expect(resolveThemeId('mixed_pastel', 'light')).toBe('mixed_pastel');
-    expect(resolveThemeId('lavender_peach', 'light')).toBe('lavender_peach');
-    expect(resolveThemeId('pastel_green', 'dark')).toBe('pastel_green');
+  it('resolves all four MyAI 2.0 themes, legacy migrations, and system fallback', () => {
+    expect(resolveThemeId('pastel_dream', 'light')).toBe('pastel_dream');
+    expect(resolveThemeId('mixed_pastel', 'light')).toBe('pastel_dream');
+    expect(resolveThemeId('lavender_peach', 'light')).toBe('pastel_dream');
+    expect(resolveThemeId('pastel_green', 'dark')).toBe('pastel_dream');
     expect(resolveThemeId('dark_aqua', 'light')).toBe('dark_aqua');
     expect(resolveThemeId('butterfly_garden', 'dark')).toBe('butterfly_garden');
     expect(resolveThemeId('galaxy', 'light')).toBe('galaxy');
     expect(resolveThemeId('system', 'dark')).toBe('galaxy');
-    expect(resolveThemeId('system', 'light')).toBe('mixed_pastel');
+    expect(resolveThemeId('system', 'light')).toBe('pastel_dream');
   });
 
   it('provides friendly non-judgmental English and Tanglish strings', () => {

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export interface MigrationStep {
   version: number;
@@ -268,6 +268,48 @@ export const MIGRATIONS: MigrationStep[] = [
         record_count INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL,
         created_at TEXT NOT NULL
+      );
+    `,
+  },
+  {
+    version: 2,
+    name: 'myai_2_0_companion_and_presets',
+    sql: `
+      ALTER TABLE user_profile ADD COLUMN hydration_presets_ml TEXT NOT NULL DEFAULT '[15,30,50,100,250]';
+      ALTER TABLE user_profile ADD COLUMN reduced_motion INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE user_profile ADD COLUMN ai_cloud_enabled INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE user_profile ADD COLUMN ai_model TEXT NOT NULL DEFAULT 'qwen/qwen3.8-flash';
+
+      UPDATE user_profile
+      SET theme_preference = 'pastel_dream'
+      WHERE theme_preference IN ('mixed_pastel', 'lavender_peach', 'pastel_green');
+
+      CREATE TABLE IF NOT EXISTS ai_conversations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        title TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS ai_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        conversation_id INTEGER NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+        role TEXT NOT NULL,
+        content TEXT NOT NULL,
+        intent TEXT,
+        action_payload TEXT,
+        action_status TEXT NOT NULL DEFAULT 'none',
+        is_offline INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_ai_messages_conv ON ai_messages(conversation_id, created_at);
+
+      CREATE TABLE IF NOT EXISTS ai_memory (
+        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+        memory_key TEXT NOT NULL UNIQUE,
+        memory_value TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'note',
+        updated_at TEXT NOT NULL
       );
     `,
   },

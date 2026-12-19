@@ -84,6 +84,8 @@ import {
 } from '@/database/repositories/weightRepository';
 import { nativeAndroidBridge } from '@/native/widgetBridge';
 import {
+  NOTIFICATION_CATEGORIES,
+  cancelMedicineDoseNotifications,
   rescheduleAllNotifications,
   scheduleSnoozeNotification,
 } from '@/notifications/notificationEngine';
@@ -649,22 +651,27 @@ export const useMyAIStore = create<MyAIState>((set, get) => ({
 
   actOnMedicine: async (medicineId, action, notes) => {
     triggerGentleHaptic();
+    const todayKey = toDateKey();
     await recordMedicineAction({
       medicineId,
+      dateKey: todayKey,
       action,
       snoozeMinutes: 15,
       notes,
     });
-    if (action === 'snoozed') {
+    if (action === 'taken' || action === 'skipped') {
+      await cancelMedicineDoseNotifications(medicineId, todayKey).catch(() => {});
+    } else if (action === 'snoozed') {
       const med = get().allMedicines.find((m) => m.id === medicineId);
       await scheduleSnoozeNotification({
         channelKey: 'medicine',
-        title: 'MyAI • Medicine Follow-up',
+        title: '💊 MyAI • Medicine Follow-up',
         body: get().profile?.lockScreenPrivacy
           ? 'Gentle medicine reminder (snoozed)'
-          : `Medicine eduthutiya? (${med?.name ?? 'Scheduled medicine'})`,
+          : `Time for ${med?.name ?? 'your scheduled medicine'}. Have you taken it?`,
         delayMinutes: 15,
-        data: { medicineId },
+        categoryIdentifier: NOTIFICATION_CATEGORIES.MEDICINE,
+        data: { medicineId, dateKey: todayKey },
       }).catch(() => {});
     }
     await get().refreshAll();
